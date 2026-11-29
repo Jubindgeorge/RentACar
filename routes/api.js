@@ -158,6 +158,69 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
   res.json({ message: 'Booking status updated.', booking, commission });
 }));
 
+
+router.get('/my/payments', asyncRoute(async (req, res) => {
+  if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in.' });
+  const Payment = require('../Models/paymentModel');
+  const payments = await Payment.find({ customerUser: req.session.userId })
+    .populate('booking', 'customerName totalPrice currency status')
+    .sort({ createdAt: -1 }).lean();
+  res.json({ payments });
+}));
+
+// Record a real payment only after the funds have been received/confirmed externally.
+router.post('/admin/bookings/:id/payments', requireAdmin, asyncRoute(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid booking ID.' });
+  const amount = Number(req.body.amount);
+  const method = String(req.body.method || '');
+  if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Payment amount must be greater than zero.' });
+  if (!['cash','card','bank_transfer','online'].includes(method)) return res.status(400).json({ error: 'Select a supported payment method.' });
+  const session = await mongoose.startSession();
+  let payment;
+  let updatedBooking;
+  try {
+    await session.withTransaction(async () => {
+      const booking = await Booking.findById(req.params.id).session(session);
+      if (!booking) {
+        const error = new Error('Booking not found.');
+        error.code = 'BOOKING_NOT_FOUND';
+        throw error;
+      }
+      if (booking.status === 'cancelled') {
+        const error = new Error('Payments cannot be added to a cancelled booking.');
+        error.code = 'BOOKING_CANCELLED';
+        throw error;
+      }
+      const outstanding = Math.max(0, Math.round((booking.totalPrice - booking.amountPaid) * 100) / 100);
+      if (amount > outstanding + 0.001) {
+        const error = new Error('Payment exceeds the outstanding booking balance.');
+        error.code = 'PAYMENT_EXCEEDS_BALANCE';
+        throw error;
+      }
+      const created = await require('../Models/paymentModel').create([{
+        booking: booking._id, customerUser: booking.customerUser || null,
+        amount: Math.round(amount * 100) / 100, currency: booking.currency,
+        method, reference: String(req.body.reference || '').trim().slice(0, 120),
+        receivedBy: String(req.body.receivedBy || '').trim().slice(0, 120),
+        notes: String(req.body.notes || '').trim().slice(0, 500)
+      }], { session });
+      payment = created[0];
+      booking.amountPaid = Math.round((booking.amountPaid + amount) * 100) / 100;
+      booking.paymentStatus = booking.amountPaid >= booking.totalPrice ? 'paid' : 'partial';
+      await booking.save({ session });
+      updatedBooking = booking;
+    });
+  } catch (error) {
+    if (['BOOKING_NOT_FOUND','BOOKING_CANCELLED','PAYMENT_EXCEEDS_BALANCE'].includes(error.code)) {
+      return res.status(error.code === 'BOOKING_NOT_FOUND' ? 404 : 409).json({ error: error.message });
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+  res.status(201).json({ message: 'Payment recorded.', payment, booking: updatedBooking });
+}));
+
 // Location sharing is opt-in per booking. Admins cannot enable it on a customer's behalf.
 router.post('/bookings/:id/location-consent', asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid booking ID.' });
