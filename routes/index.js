@@ -19,7 +19,8 @@ router.get('/cart', (req, res) => res.redirect('/users/cart'));
 router.get('/cars', (req, res) => res.redirect('/fleet'));
 router.get('/carslist', (req, res) => res.redirect('/fleet'));
 router.get('/About', (req, res) => res.redirect('/users/About'));
-router.get('/admin/dashboard', (req, res) => res.render('admin/dashboard'));
+router.get('/admin/login', (req, res) => res.render('admin/login'));
+router.get('/admin/dashboard', (req, res) => req.session && req.session.role === 'admin' && req.session.adminAuthenticated ? res.render('admin/dashboard') : res.redirect('/admin/login'));
 router.get('/agent/login', (req, res) => res.render('agent/login'));
 router.get('/agent/dashboard', (req, res) => res.render('agent/dashboard'));
 
