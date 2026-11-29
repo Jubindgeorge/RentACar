@@ -89,8 +89,11 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  if(!car)return res.status(404).json({error:'Vehicle is not available.'});
  const days=Math.max(1,Math.ceil((end-start)/86400000));
  const validPlan=['daily','weekly','monthly'].includes(plan)?plan:'daily';
- const rate=validPlan==='weekly'?car.dailyRate*7*0.9:validPlan==='monthly'?car.dailyRate*30*0.8:car.dailyRate;
- const totalPrice=validPlan==='weekly'?Math.ceil(days/7)*rate:validPlan==='monthly'?Math.ceil(days/30)*rate:days*rate;
+ const RentalPlan=require('../Models/rentalPlanModel');
+ const configuredPlan=await RentalPlan.findOne({code:validPlan,active:true}).lean();
+ const durationDays=configuredPlan?configuredPlan.durationDays:(validPlan==='weekly'?7:validPlan==='monthly'?30:1);
+ const discountPercent=configuredPlan?configuredPlan.discountPercent:0;
+ const totalPrice=Math.ceil(days/durationDays)*durationDays*car.dailyRate*(1-discountPercent/100);
  let booking;
  try {
   booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
