@@ -396,6 +396,15 @@ router.patch('/admin/taxi-rides/:id', requireAdmin, asyncRoute(async (req, res) 
     if (!allowed.includes(req.body.status)) return res.status(400).json({ error: 'Invalid taxi ride status.' });
     update.status = req.body.status;
   }
+  if (req.body.driverId !== undefined) {
+    if (!mongoose.isValidObjectId(req.body.driverId)) return res.status(400).json({ error: 'Invalid driver account ID.' });
+    const driver = await require('../Models/driverModel').findOne({ _id: req.body.driverId, active: true }).select('fullName phone');
+    if (!driver) return res.status(404).json({ error: 'Active driver account not found.' });
+    update.driver = driver._id;
+    update.driverName = driver.fullName;
+    update.driverPhone = driver.phone;
+    update.status = 'driver_assigned';
+  }
   if (req.body.driverName !== undefined) update.driverName = String(req.body.driverName).trim().slice(0,120);
   if (req.body.driverPhone !== undefined) update.driverPhone = String(req.body.driverPhone).trim().slice(0,40);
   if (req.body.operatorNotes !== undefined) update.operatorNotes = String(req.body.operatorNotes).trim().slice(0,500);
