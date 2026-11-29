@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const User = require('../Models/userModel');
 const LoginActivity = require('../Models/loginActivityModel');
+const loginRateLimit = require('../middleware/loginRateLimit');
 const router = express.Router();
 
 async function recordActivity(req, event, email, userId) {
@@ -60,7 +61,7 @@ router.post('/register', async (req, res, next) => {
   }
 });
 
-router.post('/loginin', async (req, res, next) => {
+router.post('/loginin', loginRateLimit, async (req, res, next) => {
   try {
     const email = String(req.body.Email || req.body.email || '').trim().toLowerCase();
     const password = String(req.body.Password || req.body.password || '');
