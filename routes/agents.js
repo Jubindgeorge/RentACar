@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const Agent = require('../Models/agentModel');
 const Booking = require('../Models/bookingModel');
 const Car = require('../Models/carModel');
@@ -95,15 +96,17 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  const durationDays=configuredPlan?configuredPlan.durationDays:(validPlan==='weekly'?7:validPlan==='monthly'?30:1);
  const discountPercent=configuredPlan?configuredPlan.discountPercent:0;
  const totalPrice=Math.ceil(days/durationDays)*durationDays*car.dailyRate*(1-discountPercent/100);
+ const customerClaimToken=crypto.randomBytes(32).toString('hex');
+ const customerClaimTokenHash=crypto.createHash('sha256').update(customerClaimToken).digest('hex');
  let booking;
  try {
-  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
+  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,customerClaimTokenHash,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
  } catch(error) {
   if(error.code==='BOOKING_CONFLICT')return res.status(409).json({error:error.message});
   if(error.code==='VEHICLE_UNAVAILABLE')return res.status(404).json({error:error.message});
   throw error;
  }
- res.status(201).json({message:'Booking submitted for admin approval.',booking});
+ res.status(201).json({message:'Booking submitted for admin approval. Give the customer claim code securely so they can link this booking to their account.',booking,customerClaimToken});
 }));
 
 router.get('/commissions',requireAgent,asyncRoute(async(req,res)=>{
