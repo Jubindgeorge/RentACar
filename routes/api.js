@@ -118,7 +118,7 @@ router.delete('/admin/cars/:id', requireAdmin, asyncRoute(async (req, res) => {
 
 router.post('/bookings', asyncRoute(async (req, res) => {
   if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in or register before requesting a booking.' });
-  const { carId, customerName, customerPhone, pickupLocation, dropoffLocation, pickupAt, dropoffAt } = req.body;
+  const { carId, customerPhone, pickupLocation, dropoffLocation, pickupAt, dropoffAt } = req.body;
   if (![carId, customerPhone, pickupLocation, dropoffLocation, pickupAt, dropoffAt].every(v => typeof v === 'string' && v.trim())) {
     return res.status(400).json({ error: 'Please provide all required booking details.' });
   }
@@ -133,15 +133,21 @@ router.post('/bookings', asyncRoute(async (req, res) => {
   const customer = await User.findById(req.session.userId).select('fullname email');
   if (!customer) return res.status(401).json({ error: 'Customer account is no longer available. Please sign in again.' });
   const days = Math.max(1, Math.ceil((end - start) / 86400000));
+  const requestedPlan = ['daily','weekly','monthly'].includes(req.body.plan) ? req.body.plan : 'daily';
+  const RentalPlan = require('../Models/rentalPlanModel');
+  const configuredPlan = await RentalPlan.findOne({ code: requestedPlan, active: true }).lean();
+  const durationDays = configuredPlan ? configuredPlan.durationDays : (requestedPlan === 'weekly' ? 7 : requestedPlan === 'monthly' ? 30 : 1);
+  const discountPercent = configuredPlan ? configuredPlan.discountPercent : 0;
+  const totalPrice = Math.ceil(days / durationDays) * durationDays * car.dailyRate * (1 - discountPercent / 100);
   const locationAccessToken = crypto.randomBytes(32).toString('hex');
   const locationAccessTokenHash = crypto.createHash('sha256').update(locationAccessToken).digest('hex');
   let booking;
   try {
     booking = await createBookingWithoutOverlap(car._id, start, end, {
-      locationAccessTokenHash, customerUser: req.session.userId,
+      locationAccessTokenHash, customerUser: req.session.userId, rentalPlan: requestedPlan,
       customerName: customer.fullname, customerEmail: customer.email,
       customerPhone: customerPhone.trim(), pickupLocation: pickupLocation.trim(),
-      dropoffLocation: dropoffLocation.trim(), totalPrice: days * car.dailyRate
+      dropoffLocation: dropoffLocation.trim(), totalPrice
     });
   } catch (error) {
     if (error.code === 'BOOKING_CONFLICT') return res.status(409).json({ error: error.message });
