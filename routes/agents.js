@@ -7,6 +7,7 @@ const Car = require('../Models/carModel');
 const Commission = require('../Models/commissionModel');
 const requireAdmin = require('../middleware/requireAdmin');
 const requireAgent = require('../middleware/requireAgent');
+const createBookingWithoutOverlap = require('../services/createBookingWithoutOverlap');
 const router = express.Router();
 const asyncRoute = fn => (req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 
@@ -86,13 +87,18 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start<new Date()||end<=start)return res.status(400).json({error:'Choose a future pickup and a later return.'});
  const car=await Car.findOne({_id:carId,available:true});
  if(!car)return res.status(404).json({error:'Vehicle is not available.'});
- const conflict=await Booking.exists({car:car._id,status:{$in:['pending','confirmed','active']},pickupAt:{$lt:end},dropoffAt:{$gt:start}});
- if(conflict)return res.status(409).json({error:'Vehicle already has an overlapping booking.'});
  const days=Math.max(1,Math.ceil((end-start)/86400000));
  const validPlan=['daily','weekly','monthly'].includes(plan)?plan:'daily';
  const rate=validPlan==='weekly'?car.dailyRate*7*0.9:validPlan==='monthly'?car.dailyRate*30*0.8:car.dailyRate;
  const totalPrice=validPlan==='weekly'?Math.ceil(days/7)*rate:validPlan==='monthly'?Math.ceil(days/30)*rate:days*rate;
- const booking=await Booking.create({car:car._id,agent:agent._id,agentIdSnapshot:agent.agentId,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),pickupAt:start,dropoffAt:end,totalPrice,currency:car.currency});
+ let booking;
+ try {
+  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
+ } catch(error) {
+  if(error.code==='BOOKING_CONFLICT')return res.status(409).json({error:error.message});
+  if(error.code==='VEHICLE_UNAVAILABLE')return res.status(404).json({error:error.message});
+  throw error;
+ }
  res.status(201).json({message:'Booking submitted for admin approval.',booking});
 }));
 
