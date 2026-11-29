@@ -33,6 +33,7 @@ jobs:
           node --check Models/loginActivityModel.js
           node --check Models/agentModel.js
           node --check Models/commissionModel.js
+          node --check Models/paymentModel.js
           node --check middleware/requireAgent.js
           node --check middleware/mongoSessionStore.js
           node --check services/createBookingWithoutOverlap.js
