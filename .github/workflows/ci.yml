@@ -37,6 +37,7 @@ jobs:
           node --check Models/adminModel.js
           node --check Models/taxiRideModel.js
           node --check Models/rentalPlanModel.js
+          node --check Models/commissionEventModel.js
           node --check middleware/requireAgent.js
           node --check middleware/mongoSessionStore.js
           node --check services/createBookingWithoutOverlap.js
@@ -46,7 +47,7 @@ jobs:
           python - <<'PY'
           import re
           from pathlib import Path
-          for source, target in [('views/user/fleet.hbs', '/tmp/fleet-inline.js'), ('views/admin/dashboard.hbs', '/tmp/admin-inline.js'), ('views/agent/login.hbs', '/tmp/agent-login-inline.js'), ('views/agent/dashboard.hbs', '/tmp/agent-dashboard-inline.js'), ('views/admin/login.hbs', '/tmp/admin-login-inline.js')]:
+          for source, target in [('views/user/fleet.hbs', '/tmp/fleet-inline.js'), ('views/admin/dashboard.hbs', '/tmp/admin-inline.js'), ('views/agent/login.hbs', '/tmp/agent-login-inline.js'), ('views/agent/dashboard.hbs', '/tmp/agent-dashboard-inline.js'), ('views/admin/login.hbs', '/tmp/admin-login-inline.js'), ('views/admin/setup.hbs', '/tmp/admin-setup-inline.js'), ('views/user/account.hbs', '/tmp/account-inline.js'), ('views/user/taxi.hbs', '/tmp/taxi-inline.js')]:
               html = Path(source).read_text()
               scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
               Path(target).write_text('\n'.join(scripts))
@@ -56,3 +57,6 @@ jobs:
           node --check /tmp/agent-login-inline.js
           node --check /tmp/agent-dashboard-inline.js
           node --check /tmp/admin-login-inline.js
+          node --check /tmp/admin-setup-inline.js
+          node --check /tmp/account-inline.js
+          node --check /tmp/taxi-inline.js
