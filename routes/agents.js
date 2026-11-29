@@ -8,6 +8,7 @@ const Commission = require('../Models/commissionModel');
 const requireAdmin = require('../middleware/requireAdmin');
 const requireAgent = require('../middleware/requireAgent');
 const createBookingWithoutOverlap = require('../services/createBookingWithoutOverlap');
+const loginRateLimit = require('../middleware/loginRateLimit');
 const router = express.Router();
 const asyncRoute = fn => (req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 
@@ -20,7 +21,7 @@ function establishAgentSession(req, agent) {
   }));
 }
 
-router.post('/login', asyncRoute(async(req,res)=>{
+router.post('/login', loginRateLimit, asyncRoute(async(req,res)=>{
   const email=String(req.body.email||'').trim().toLowerCase();
   const password=String(req.body.password||'');
   if(!email||!password) return res.status(400).json({error:'Email and password are required.'});
