@@ -12,6 +12,7 @@ var indexRouter = require('./routes/index');
 var usersRouter = require('./routes/users');
 var apiRouter = require('./routes/api');
 var agentsRouter = require('./routes/agents');
+var driversRouter = require('./routes/drivers');
 
 var app = express();
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
@@ -49,6 +50,7 @@ con().catch(error => {
 
 app.use('/api', apiRouter);
 app.use('/api/agents', agentsRouter);
+app.use('/api/drivers', driversRouter);
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
 
