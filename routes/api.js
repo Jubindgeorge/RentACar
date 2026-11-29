@@ -160,6 +160,23 @@ router.post('/bookings', asyncRoute(async (req, res) => {
 
 
 
+router.post('/my/bookings/claim', asyncRoute(async (req, res) => {
+  if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in to claim a booking.' });
+  const token = String(req.body.claimToken || '').trim();
+  if (!/^[a-f0-9]{64}$/i.test(token)) return res.status(400).json({ error: 'Enter the 64-character booking claim code.' });
+  const User = require('../Models/userModel');
+  const customer = await User.findById(req.session.userId).select('email');
+  if (!customer) return res.status(401).json({ error: 'Customer account is no longer available. Please sign in again.' });
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const booking = await Booking.findOneAndUpdate(
+    { customerClaimTokenHash: tokenHash, customerUser: null, customerEmail: customer.email.toLowerCase() },
+    { $set: { customerUser: customer._id, customerClaimedAt: new Date() }, $unset: { customerClaimTokenHash: 1 } },
+    { new: true, runValidators: true }
+  ).populate('car', 'name brand model imageUrl');
+  if (!booking) return res.status(404).json({ error: 'Booking claim code is invalid, already used, or does not belong to this account email.' });
+  res.json({ message: 'Booking linked to your customer account.', booking });
+}));
+
 router.post('/my/bookings/:id/cancel', asyncRoute(async (req, res) => {
   if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in.' });
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid booking ID.' });
