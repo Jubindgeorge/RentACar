@@ -1,0 +1,123 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+const Agent = require('../Models/agentModel');
+const Booking = require('../Models/bookingModel');
+const Car = require('../Models/carModel');
+const Commission = require('../Models/commissionModel');
+const requireAdmin = require('../middleware/requireAdmin');
+const requireAgent = require('../middleware/requireAgent');
+const router = express.Router();
+const asyncRoute = fn => (req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+
+function establishAgentSession(req, agent) {
+  return new Promise((resolve,reject)=>req.session.regenerate(err=>{
+    if(err) return reject(err);
+    req.session.role='agent'; req.session.agentId=agent._id.toString();
+    req.session.agentCode=agent.agentId; req.session.agentName=agent.fullName;
+    req.session.save(saveErr=>saveErr?reject(saveErr):resolve());
+  }));
+}
+
+router.post('/login', asyncRoute(async(req,res)=>{
+  const email=String(req.body.email||'').trim().toLowerCase();
+  const password=String(req.body.password||'');
+  if(!email||!password) return res.status(400).json({error:'Email and password are required.'});
+  const agent=await Agent.findOne({email}).select('+password');
+  if(!agent||!agent.active||!(await agent.verifyPassword(password))) return res.status(401).json({error:'Invalid credentials or inactive account.'});
+  await establishAgentSession(req,agent);
+  res.json({message:'Signed in.',agent:{agentId:agent.agentId,fullName:agent.fullName,email:agent.email}});
+}));
+
+router.post('/logout',(req,res,next)=>{
+  if(!req.session||req.session.role!=='agent') return res.status(401).json({error:'Agent sign-in required.'});
+  req.session.destroy(err=>{if(err)return next(err);res.clearCookie('rentacar.sid');res.json({message:'Signed out.'});});
+});
+
+router.post('/admin',requireAdmin,asyncRoute(async(req,res)=>{
+  const fullName=String(req.body.fullName||'').trim();
+  const email=String(req.body.email||'').trim().toLowerCase();
+  const password=String(req.body.password||'');
+  const commissionType=req.body.commissionType||'percentage';
+  const commissionValue=Number(req.body.commissionValue);
+  if(!fullName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8) return res.status(400).json({error:'Valid name/email and a password of at least 8 characters are required.'});
+  if(!['percentage','fixed'].includes(commissionType)||!Number.isFinite(commissionValue)||commissionValue<0||(commissionType==='percentage'&&commissionValue>100)) return res.status(400).json({error:'Invalid commission rule.'});
+  const agent=await Agent.create({fullName,email,password,phone:String(req.body.phone||''),commissionType,commissionValue});
+  res.status(201).json({message:'Agent account created.',agent:{agentId:agent.agentId,fullName,email,commissionType,commissionValue,active:agent.active}});
+}));
+
+router.get('/admin',requireAdmin,asyncRoute(async(req,res)=>{
+ const agents=await Agent.find().select('-password').sort({createdAt:-1}).lean();
+ const totals=await Commission.aggregate([{$group:{_id:'$agent',earned:{$sum:'$amount'},pending:{$sum:{$cond:[{$eq:['$status','pending']},'$amount',0]}},paid:{$sum:{$cond:[{$eq:['$status','paid']},'$amount',0]}}}}]);
+ res.json({agents:agents.map(a=>({...a,commissionSummary:totals.find(t=>String(t._id)===String(a._id))||{earned:0,pending:0,paid:0}}))});
+}));
+
+router.patch('/admin/:id',requireAdmin,asyncRoute(async(req,res)=>{
+ if(!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({error:'Invalid agent ID.'});
+ const update={};
+ if(req.body.active!==undefined) update.active=Boolean(req.body.active);
+ if(req.body.commissionType!==undefined) update.commissionType=req.body.commissionType;
+ if(req.body.commissionValue!==undefined) update.commissionValue=Number(req.body.commissionValue);
+ if(update.commissionType&&!['percentage','fixed'].includes(update.commissionType)) return res.status(400).json({error:'Invalid commission type.'});
+ if(update.commissionValue!==undefined&&(!Number.isFinite(update.commissionValue)||update.commissionValue<0||update.commissionValue>1000000||(update.commissionType==='percentage'&&update.commissionValue>100))) return res.status(400).json({error:'Invalid commission value.'});
+ const agent=await Agent.findByIdAndUpdate(req.params.id,update,{new:true,runValidators:true}).select('-password');
+ if(!agent)return res.status(404).json({error:'Agent not found.'});
+ res.json({agent});
+}));
+
+router.get('/me',requireAgent,asyncRoute(async(req,res)=>{
+ const agent=await Agent.findById(req.session.agentId).select('-password').lean();
+ if(!agent||!agent.active)return res.status(403).json({error:'Agent account is inactive.'});
+ const [bookings,commissions]=await Promise.all([
+  Booking.find({agent:agent._id}).populate('car','name brand model').sort({createdAt:-1}).lean(),
+  Commission.find({agent:agent._id}).sort({createdAt:-1}).lean()
+ ]);
+ res.json({agent,bookings,commissions});
+}));
+
+router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
+ const agent=await Agent.findById(req.session.agentId);
+ if(!agent||!agent.active)return res.status(403).json({error:'Agent account is inactive.'});
+ const {carId,customerName,customerEmail,customerPhone,pickupLocation,dropoffLocation,pickupAt,dropoffAt,plan}=req.body;
+ const required=[carId,customerName,customerEmail,customerPhone,pickupLocation,dropoffLocation,pickupAt,dropoffAt];
+ if(!required.every(v=>typeof v==='string'&&v.trim()))return res.status(400).json({error:'Complete all customer, vehicle and rental details.'});
+ if(!mongoose.isValidObjectId(carId))return res.status(400).json({error:'Invalid vehicle.'});
+ const start=new Date(pickupAt),end=new Date(dropoffAt);
+ if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start<new Date()||end<=start)return res.status(400).json({error:'Choose a future pickup and a later return.'});
+ const car=await Car.findOne({_id:carId,available:true});
+ if(!car)return res.status(404).json({error:'Vehicle is not available.'});
+ const conflict=await Booking.exists({car:car._id,status:{$in:['pending','confirmed','active']},pickupAt:{$lt:end},dropoffAt:{$gt:start}});
+ if(conflict)return res.status(409).json({error:'Vehicle already has an overlapping booking.'});
+ const days=Math.max(1,Math.ceil((end-start)/86400000));
+ const validPlan=['daily','weekly','monthly'].includes(plan)?plan:'daily';
+ const rate=validPlan==='weekly'?car.dailyRate*7*0.9:validPlan==='monthly'?car.dailyRate*30*0.8:car.dailyRate;
+ const totalPrice=validPlan==='weekly'?Math.ceil(days/7)*rate:validPlan==='monthly'?Math.ceil(days/30)*rate:days*rate;
+ const booking=await Booking.create({car:car._id,agent:agent._id,agentIdSnapshot:agent.agentId,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),pickupAt:start,dropoffAt:end,totalPrice,currency:car.currency});
+ res.status(201).json({message:'Booking submitted for admin approval.',booking});
+}));
+
+router.get('/commissions',requireAgent,asyncRoute(async(req,res)=>{
+ const commissions=await Commission.find({agent:req.session.agentId}).populate('booking','customerName totalPrice currency status').sort({createdAt:-1}).lean();
+ res.json({commissions});
+}));
+
+router.get('/admin/commissions',requireAdmin,asyncRoute(async(req,res)=>{
+ const commissions=await Commission.find().populate('agent','agentId fullName').populate('booking','customerName totalPrice currency status').sort({createdAt:-1}).lean();
+ res.json({commissions});
+}));
+
+router.patch('/admin/commissions/:id/status',requireAdmin,asyncRoute(async(req,res)=>{
+ if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid commission ID.'});
+ const status=req.body.status;
+ if(!['approved','paid','reversed'].includes(status))return res.status(400).json({error:'Status must be approved, paid or reversed.'});
+ const commission=await Commission.findById(req.params.id);
+ if(!commission)return res.status(404).json({error:'Commission not found.'});
+ if(commission.status==='reversed')return res.status(409).json({error:'Reversed commission cannot be changed.'});
+ if(status==='paid'&&commission.status!=='approved')return res.status(409).json({error:'Approve commission before marking it paid.'});
+ commission.status=status;
+ if(status==='paid')commission.paidAt=new Date();
+ await commission.save();
+ res.json({commission});
+}));
+
+module.exports=router;
