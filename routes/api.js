@@ -158,6 +158,28 @@ router.post('/bookings', asyncRoute(async (req, res) => {
 }));
 
 
+
+router.post('/my/bookings/:id/cancel', asyncRoute(async (req, res) => {
+  if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in.' });
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid booking ID.' });
+  const booking = await Booking.findOne({ _id: req.params.id, customerUser: req.session.userId });
+  if (!booking) return res.status(404).json({ error: 'Booking not found for this customer.' });
+  if (!['pending','confirmed'].includes(booking.status) || booking.pickupAt <= new Date()) return res.status(409).json({ error: 'This booking can no longer be cancelled online. Contact the operations team.' });
+  booking.status = 'cancelled';
+  await booking.save();
+  const commission = await require('../Models/commissionModel').findOne({ booking: booking._id });
+  if (commission && ['pending','approved'].includes(commission.status)) {
+    const fromStatus = commission.status;
+    commission.status = 'reversed';
+    await commission.save();
+    await require('../Models/commissionEventModel').create({
+      commission: commission._id, fromStatus, toStatus: 'reversed',
+      note: 'Automatically reversed because the customer cancelled the booking.'
+    });
+  }
+  res.json({ message: 'Booking cancelled. Any refund due will be handled by the operations team.', booking });
+}));
+
 router.get('/my/bookings', asyncRoute(async (req, res) => {
   if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in.' });
   const bookings = await Booking.find({ customerUser: req.session.userId }).populate('car', 'name brand model imageUrl').sort({ createdAt: -1 }).lean();
