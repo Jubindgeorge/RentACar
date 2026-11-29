@@ -214,6 +214,18 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
       booking.amountPaid = Math.max(0, Math.round((booking.amountPaid - payment.amount) * 100) / 100);
       booking.paymentStatus = booking.amountPaid === 0 ? 'refunded' : 'partial';
       await booking.save({ session });
+      const Commission = require('../Models/commissionModel');
+      const commission = await Commission.findOne({ booking: booking._id }).session(session);
+      if (commission && ['pending','approved'].includes(commission.status)) {
+        const fromStatus = commission.status;
+        commission.status = 'reversed';
+        await commission.save({ session });
+        await require('../Models/commissionEventModel').create([{
+          commission: commission._id, fromStatus, toStatus: 'reversed',
+          actorAdmin: req.session.adminId || null,
+          note: 'Automatically reversed because the linked booking payment was refunded.'
+        }], { session });
+      }
     });
   } catch (error) {
     if (['PAYMENT_NOT_FOUND','PAYMENT_NOT_REFUNDABLE','BOOKING_NOT_FOUND'].includes(error.code)) return res.status(error.code === 'PAYMENT_NOT_FOUND' ? 404 : 409).json({ error: error.message });
