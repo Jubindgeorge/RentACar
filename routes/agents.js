@@ -87,8 +87,6 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start<new Date()||end<=start)return res.status(400).json({error:'Choose a future pickup and a later return.'});
  const car=await Car.findOne({_id:carId,available:true});
  if(!car)return res.status(404).json({error:'Vehicle is not available.'});
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail.trim()))return res.status(400).json({error:'Enter a valid customer email address.'});
- const existingCustomer=await require('../Models/userModel').findOne({email:customerEmail.trim().toLowerCase()}).select('_id');
  const days=Math.max(1,Math.ceil((end-start)/86400000));
  const validPlan=['daily','weekly','monthly'].includes(plan)?plan:'daily';
  const RentalPlan=require('../Models/rentalPlanModel');
@@ -98,7 +96,7 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  const totalPrice=Math.ceil(days/durationDays)*durationDays*car.dailyRate*(1-discountPercent/100);
  let booking;
  try {
-  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,customerUser:existingCustomer?existingCustomer._id:null,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
+  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
  } catch(error) {
   if(error.code==='BOOKING_CONFLICT')return res.status(409).json({error:error.message});
   if(error.code==='VEHICLE_UNAVAILABLE')return res.status(404).json({error:error.message});
