@@ -25,6 +25,8 @@ router.get('/admin/setup', async (req, res, next) => { try { const Admin = requi
 router.get('/admin/login', (req, res) => res.render('admin/login'));
 router.get('/admin/dashboard', (req, res) => req.session && req.session.role === 'admin' && req.session.adminAuthenticated ? res.render('admin/dashboard') : res.redirect('/admin/login'));
 router.get('/agent/login', (req, res) => res.render('agent/login'));
+router.get('/driver/login', (req, res) => res.render('driver/login'));
+router.get('/driver/dashboard', (req, res) => req.session && req.session.role === 'driver' && req.session.driverId ? res.render('driver/dashboard') : res.redirect('/driver/login'));
 router.get('/agent/dashboard', (req, res) => res.render('agent/dashboard'));
 
 module.exports = router;
