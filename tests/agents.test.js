@@ -98,3 +98,8 @@ test('customer booking cancellation route is present and ownership-scoped in han
   assert.match(apiSource, /router\.post\('\/my\/bookings\/:id\/cancel'/);
   assert.match(apiSource, /customerUser: req\.session\.userId/);
 });
+
+test('security middleware is installed for origin checks and login rate limiting', () => {
+  assert.equal(typeof require('../middleware/csrfOriginGuard'), 'function');
+  assert.equal(typeof require('../middleware/loginRateLimit'), 'function');
+});
