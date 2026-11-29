@@ -4,6 +4,7 @@ var fs = require('fs');
 var cookieParser = require('cookie-parser');
 var session = require('express-session');
 var MongoSessionStore = require('./middleware/mongoSessionStore');
+var csrfOriginGuard = require('./middleware/csrfOriginGuard');
 var crypto = require('crypto');
 var logger = require('morgan');
 var hbs = require('hbs');
@@ -41,6 +42,7 @@ app.use(session({
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', secure: 'auto', maxAge: 7 * 24 * 60 * 60 * 1000 }
 }));
+app.use(csrfOriginGuard);
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Start the database connection; the health endpoint reports readiness accurately.
