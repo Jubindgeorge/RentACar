@@ -34,6 +34,8 @@ jobs:
           node --check Models/agentModel.js
           node --check Models/commissionModel.js
           node --check middleware/requireAgent.js
+          node --check middleware/mongoSessionStore.js
+          node --check services/createBookingWithoutOverlap.js
           node --check routes/agents.js
       - name: Check inline page JavaScript
         run: |
