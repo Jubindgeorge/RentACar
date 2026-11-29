@@ -1,4 +1,4 @@
-name: RentACar checks
+name: DriveGo and RentACar checks
 
 on:
   push:
