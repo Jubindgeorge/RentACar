@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const bookingSchema = new mongoose.Schema({
   car: { type: mongoose.Schema.Types.ObjectId, ref: 'Car', required: true },
+  customerUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
   agent: { type: mongoose.Schema.Types.ObjectId, ref: 'Agent', default: null, index: true },
   agentIdSnapshot: { type: String, default: '' },
   rentalPlan: { type: String, enum: ['daily','weekly','monthly'], default: 'daily' },
