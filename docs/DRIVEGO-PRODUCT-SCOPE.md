@@ -1,110 +1,128 @@
-# DriveGo Rentals — Product Scope and Delivery Plan
+# DriveGo Rentals — Recommended Product Roadmap
 
-> Working brand only. Replace with the approved company name, logo and domain before public launch.
+> Working brand only. Replace with approved company name, logo and domain before public launch. This project is independent of DAR ERP.
 
-## Product goal
-Build an independent car-rental and taxi-booking platform with a public customer experience and secure role-based operations portals. This project is separate from DAR ERP.
+## Product vision
+A multi-branch car-rental and taxi operation with four coordinated portals: customer, rental agent, driver/operator, and administrator. Build reliability and financial controls before adding optional growth features.
 
-## Agreed product areas
+## Product modules and scope
 
 ### Customer portal
-- Account registration, sign-in, sign-out and profile.
-- Browse searchable/filterable vehicles with images, specifications and transparent rates.
-- Rental periods: daily, weekly and monthly.
-- Pickup/return date, time and location selection.
-- Booking request, status tracking, rental history and payment history.
-- Taxi booking request and trip status.
-- Customer consent controls for optional location sharing.
+- Account registration, secure sign-in, profile and booking history.
+- Search/filter fleet by branch, dates, category, seats, transmission, fuel and price.
+- Daily, weekly and monthly plans with transparent total-price breakdown.
+- Booking request, availability, booking status, extension and early-return requests.
+- Customer document upload for driving licence, Emirates ID/passport where legally required, with expiry tracking and restricted access.
+- Digital rental agreement, consent and signature capture.
+- Vehicle pickup/return checklist, mileage/fuel, condition photos and damage acknowledgement.
+- Security-deposit records, payment history, invoices and refund status.
+- Taxi requests, trip status, ratings and support.
+- English/Arabic language switch and RTL layouts.
+
+### Rental agent portal
+- Admin-created accounts and generated Agent IDs.
+- New/existing customer workflow with duplicate checks and customer consent.
+- Referral codes and attributable booking links.
+- Shared live availability; no agent can bypass reservation conflict rules.
+- Booking handoff to customer for document verification and agreement acceptance.
+- Own customer/booking visibility only, with controlled reassignment.
+- Commission statements, eligibility rules, approvals and settlement history.
+- Performance dashboard and branch-level targets.
+
+### Driver/operator portal
+- Driver account, generated Driver ID, shift and availability management.
+- Assigned taxi trips, pickup/drop-off workflow and status updates.
+- Customer contact only when operationally necessary.
+- Optional live location sharing with explicit driver consent and retention limits.
+- Vehicle handover checklist, mileage, fuel, incident/damage reporting.
+- Trip fare and driver earnings records.
+- Emergency/incident escalation.
 
 ### Admin portal
-- Secure admin authentication and role/permission controls.
-- Vehicle catalogue, images, categories, rates, availability and maintenance blocks.
-- Rental plans and pricing rules.
-- Booking approval, assignment, cancellation and completion.
-- Customer and agent management.
-- Taxi fleet/service/operator management.
-- Payment ledger, balances, refunds and reconciliation records.
-- Commission rules, approvals, settlements and reports.
-- Audit trail and operational reports.
+- Multi-branch setup, branch-specific fleet, staff and operating hours.
+- Role-based admin permissions (owner, manager, finance, operations, branch manager).
+- Fleet records: acquisition cost, registration, insurance, service, maintenance blocks and document expiry alerts.
+- Booking lifecycle: approval, assignment, amendment, extension, cancellation, return and damage handling.
+- Pricing engine: branch/vehicle/category rates, duration tiers, seasonal pricing, mileage limits, late fees, delivery fees, discounts and promo codes.
+- Customer and agent management, identity verification status and audit history.
+- Taxi dispatch, driver shifts, vehicle assignment and fare rules.
+- Payment ledger, deposits, partial payments, refunds, gateway reconciliation and commission settlements.
+- Reports: revenue, receivables, fleet utilisation, vehicle profitability, branch performance, agent conversion and taxi utilisation.
+- Operational dashboard, exportable reports and immutable audit events.
 
-### Rental-agent portal
-- Agent accounts created or approved by an administrator.
-- Automatically generated unique Agent ID.
-- Agent-only dashboard and permitted customer/booking access.
-- Create bookings for new or existing customers.
-- Availability checks shared across all agents to prevent overlapping reservations.
-- Booking status and payment visibility according to permissions.
-- Commission statement and booking-performance history.
-- Admin reassignment of bookings with an audit record.
+### Financial and compliance controls
+- AED as initial display/business currency unless owner confirms otherwise; support currency per booking where required.
+- Store monetary values in integer minor units or a decimal-safe representation; avoid binary floating-point for financial calculations.
+- Separate booking, payment, refund, deposit and commission ledgers.
+- Never mark an online payment successful from a browser callback alone; verify signed provider webhooks.
+- Track VAT fields and export tax-ready reports only after accountant-approved UAE tax rules are supplied.
+- Configurable cancellation, refund, deposit and late-return policies.
+- Least-privilege access to identity documents; private object storage, expiring access links, retention and deletion policy.
+- Privacy notice, consent records, data export/deletion process and security incident procedure.
 
-### Commission policy agreed
-- Commission is earned on completed rental bookings.
-- Admin configures each agent's rate as a percentage or fixed amount.
-- Commission lifecycle: pending → approved → paid (with reversal/adjustment records for cancelled or refunded cases).
-- Agents see only their own commission; admins see agent-wise totals and settlement history.
+### Communication and growth
+- Email and WhatsApp booking confirmations, reminders, payment notices and return reminders.
+- Agent commission and driver assignment notifications.
+- Corporate accounts and negotiated rates.
+- Airport transfers and chauffeur bookings.
+- Loyalty and referral rewards.
+- PWA/mobile-friendly installable customer experience.
+- AI booking assistant and native mobile app are later-phase enhancements, not launch blockers.
 
-### Taxi operations
-- Taxi booking intake and dispatch.
-- Operator/driver assignment.
-- Trip lifecycle and customer-visible status.
-- Separate taxi fare and settlement records; do not calculate rental-agent commission on taxi trips unless a later policy explicitly enables it.
+## Delivery phases and acceptance gates
 
-## Core business rules
-1. A vehicle cannot be confirmed for overlapping active rental periods.
-2. Availability must be checked again on the server when a booking is confirmed; browser checks are informational only.
-3. Booking status changes are permission-checked and audited.
-4. Only completed, eligible rental bookings create commission entries.
-5. Commission calculations use a stored booking-price snapshot and the commission rule snapshot active at completion.
-6. Payment records are separate from booking status; a booking is not marked paid merely because it is completed.
-7. Customer location sharing is off by default and requires explicit, revocable consent.
-8. Customer, agent and admin data access is enforced on the server, not just hidden in the UI.
-9. Monetary amounts store currency and use decimal-safe calculations; default business currency is AED until confirmed.
-10. Production credentials and payment-provider secrets are environment-managed and never committed.
+### Phase 0 — reliability and security (first)
+- [ ] MongoDB replica-set integration test in CI for transactional reservation concurrency.
+- [ ] Customer/agent/admin/driver authorization boundary tests.
+- [ ] Verify ownership on every customer and agent read/write route.
+- [ ] Validate all inputs, rate limits, session rotation, CSRF/origin controls and security headers.
+- [ ] Dependency vulnerability triage and lockfile-based reproducible builds.
+- [ ] Backups, restore drill, structured logs and health/readiness checks.
 
-## Suggested technical direction
-- Keep the existing independent `Jubindgeorge/RentACar` repository as the starting codebase; do not touch DAR ERP.
-- Preserve the existing Express/Mongoose foundation initially, while hardening authentication, authorization, booking conflict protection and persistent sessions.
-- Use MongoDB Atlas with least-privilege database credentials.
-- Deploy only after production secrets, database access, email/payment providers, backups and monitoring are configured.
-- Payment gateway remains unselected; implement payment records and provider abstraction before enabling live collection.
+### Phase 1 — rental operations
+- [ ] Multi-branch and branch-scoped inventory model.
+- [ ] Vehicle maintenance, insurance/registration expiry and blocked periods.
+- [ ] Complete booking lifecycle including extensions, return, mileage, late fees and damage.
+- [ ] Pricing engine with server-calculated quote breakdown and immutable booking price snapshot.
+- [ ] Customer document verification and secure storage.
+- [ ] Digital rental agreement and pickup/return checklists.
 
-## Delivery gates
+### Phase 2 — finance and commissions
+- [ ] Payment-provider adapter and provider-verified webhook processing.
+- [ ] Deposits, partial refunds, full refunds and reconciliation.
+- [ ] Decimal-safe money representation and migration plan for existing records.
+- [ ] Commission adjustments, reversals and payout batch reconciliation.
+- [ ] Finance reports and VAT-ready exports subject to accountant review.
 
-### Gate 1 — secure foundation
-- [x] Add first-admin bootstrap, password-hashed admin sign-in, and server-side admin session authorization. Additional admin roles/permissions remain to be built.
-- [ ] Enforce customer ownership on booking read/status routes.
-- [x] Add agent role, agent profile, password login and unique Agent ID.
-- [ ] Add server-side validation, rate limiting, CSRF protection and durable session storage.
-- [ ] Add full integration tests for authorization boundaries and booking conflicts (current tests are schema/route smoke tests).
+### Phase 3 — taxi and workforce
+- [ ] Driver shifts, availability and dispatch board.
+- [ ] Optional consent-based live tracking.
+- [ ] Taxi fare rules, receipts, trip incidents and driver settlement.
+- [ ] Driver and operator audit trails.
 
-### Gate 2 — rental operations
-- [x] Add daily/weekly/monthly plan records and configurable duration/discount calculation. Customer/agent UI pricing confirmation still needs end-to-end verification.
-- [ ] Agent booking creation and admin assignment/reassignment.
-- [x] Add transactional vehicle write-lock and overlap check for customer and agent booking creation. Requires MongoDB replica-set transactions in deployed environment.
-- [ ] Booking lifecycle, extensions, returns and cancellation rules.
-- [x] Add receipt ledger, partial/full balance tracking and full-refund reconciliation endpoint. Deposits, gateway settlement and external-provider verification remain.
+### Phase 4 — customer experience and growth
+- [ ] Search/filter and full responsive/browser QA.
+- [ ] Email/WhatsApp notifications and template management.
+- [ ] English/Arabic translations and RTL QA.
+- [ ] Corporate accounts, airport/chauffeur options, loyalty and referral features.
+- [ ] PWA and later AI/native app work.
 
-### Gate 3 — commissions and taxi
-- [x] Add percentage/fixed rules, booking snapshots and completion-triggered commission ledger.
-- [x] Add approval/payout states, transition validation and audit events. Paid-commission adjustment workflow remains.
-- [x] Add taxi request intake, driver accounts with generated IDs, driver sign-in, assigned-trip dashboard, driver status updates, and admin fare/driver assignment. Live dispatch/GPS and shift scheduling remain.
-- [ ] Reports for fleet utilization, revenue, receivables and agent performance.
+### Phase 5 — launch
+- [ ] End-to-end tests across all four portals.
+- [ ] Independent security review and accessibility checks.
+- [ ] Production database, private secrets, storage, email, payment provider, domain and monitoring.
+- [ ] Backup/restore and rollback test.
+- [ ] Owner approval of brand, legal terms, privacy, pricing and operating policies.
+- [ ] Promote only from a reviewed, green, mergeable PR; deploy after explicit owner approval.
 
-### Gate 4 — customer experience and launch
-- [x] Add initial customer account, booking/payment history and taxi request pages. Search/filter, responsive QA and full account/profile experience remain.
-- [ ] Notifications and booking documents.
-- [ ] Arabic/English and RTL readiness if required.
-- [ ] Accessibility, security, regression and end-to-end testing.
-- [ ] Production database, payment gateway, email/SMS, backups, monitoring and rollback verified.
-- [ ] Final company branding, domain and production deployment.
+## Current implementation baseline
+The existing feature branch contains the initial customer, agent, driver, admin, rental plan, booking, payment, commission and taxi foundations. Existing CI run #120 passed syntax and unit/smoke checks. That does not establish production readiness. Live replica-set integration, browser E2E, provider payment tests and production configuration remain unverified.
 
-## Launch blockers to confirm before accepting real bookings
-- Legal company name, approved logo and domain.
-- Operating country/cities and rental terms.
-- Payment provider and merchant account.
-- Insurance/deposit/driver eligibility rules and required customer documents.
-- Privacy policy, location-sharing notice and retention policy.
-- Production database and service credentials, configured privately by the owner.
-
-## Implementation status on `feature/drivego-platform-foundation`\n\nThe branch now contains the first delivery increment for agent and driver accounts, MongoDB-backed sessions, admin bootstrap/login, transactional rental booking creation, configurable rental plans, payment receipts/refunds, taxi request intake/dispatch controls, customer account history pages, and an expanded admin dashboard. These additions have been committed to the feature branch and are not merged or deployed. The repository CI workflow has been expanded, but no successful workflow run or live MongoDB integration test has yet been observed; treat runtime behavior as unverified until CI and replica-set tests pass.\n\n## Current repository baseline
-The repository already has an Express/Mongoose application, customer registration/login, a basic vehicle catalogue, booking requests, an admin API and an admin dashboard. These are a starter baseline, not a finished production platform. Existing documentation explicitly identifies incomplete authentication/session hardening and production setup; the delivery gates above must be completed and tested before launch.
+## Non-negotiable business rules
+1. All booking availability checks are server-side and atomic across customer and agent channels.
+2. Customer documents and personal information are private by default and role-scoped.
+3. Money movements are ledgered; payment success is provider-verified.
+4. Commission is calculated from immutable booking and rule snapshots.
+5. Admin actions, booking changes, refunds and commission transitions are auditable.
+6. Driver/customer location is optional, consent-based and time-limited.
+7. No live payments or public launch until legal, privacy, insurance and operating policies are owner-approved.
