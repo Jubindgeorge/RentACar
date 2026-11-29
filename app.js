@@ -3,6 +3,7 @@ var path = require('path');
 var fs = require('fs');
 var cookieParser = require('cookie-parser');
 var session = require('express-session');
+var MongoSessionStore = require('./middleware/mongoSessionStore');
 var crypto = require('crypto');
 var logger = require('morgan');
 var hbs = require('hbs');
@@ -32,6 +33,7 @@ app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(cookieParser());
 app.use(session({
   name: 'rentacar.sid',
+  store: new MongoSessionStore({ collectionName: 'sessions' }),
   secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
