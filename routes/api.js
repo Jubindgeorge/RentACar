@@ -18,7 +18,7 @@ function hasBookingAccess(booking, req) {
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 
-router.post('/admin/auth/bootstrap', asyncRoute(async (req, res) => {
+router.post('/admin/auth/bootstrap', loginRateLimit, asyncRoute(async (req, res) => {
   const suppliedToken = Buffer.from(String(req.body.bootstrapToken || ''));
   const expectedToken = Buffer.from(String(process.env.ADMIN_BOOTSTRAP_TOKEN || ''));
   if (!expectedToken.length || suppliedToken.length !== expectedToken.length || !crypto.timingSafeEqual(suppliedToken, expectedToken)) return res.status(403).json({ error: 'Invalid administrator setup token.' });
