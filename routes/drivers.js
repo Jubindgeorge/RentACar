@@ -4,10 +4,11 @@ const Driver = require('../Models/driverModel');
 const TaxiRide = require('../Models/taxiRideModel');
 const requireDriver = require('../middleware/requireDriver');
 const requireAdmin = require('../middleware/requireAdmin');
+const loginRateLimit = require('../middleware/loginRateLimit');
 const router = express.Router();
 const asyncRoute = fn => (req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 
-router.post('/login', asyncRoute(async (req,res) => {
+router.post('/login', loginRateLimit, asyncRoute(async (req,res) => {
   const email=String(req.body.email||'').trim().toLowerCase();
   const password=String(req.body.password||'');
   const driver=await Driver.findOne({email,active:true}).select('+password');
