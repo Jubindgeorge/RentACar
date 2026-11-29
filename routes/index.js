@@ -12,6 +12,7 @@ router.get('/', function(req, res, next) {
         router.get('/addproducts', (req, res) => res.redirect('/admin/dashboard'));
           
 router.get('/fleet', (req, res) => res.render('user/fleet'));
+router.get('/taxi', (req, res) => res.render('user/taxi'));
 
 // Friendly public aliases for the customer pages.
 router.get('/login', (req, res) => res.redirect('/users/login'));
