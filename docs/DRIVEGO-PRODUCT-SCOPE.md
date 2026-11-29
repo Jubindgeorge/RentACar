@@ -87,7 +87,7 @@ Build an independent car-rental and taxi-booking platform with a public customer
 ### Gate 3 — commissions and taxi
 - [x] Add percentage/fixed rules, booking snapshots and completion-triggered commission ledger.
 - [x] Add approval/payout states, transition validation and audit events. Paid-commission adjustment workflow remains.
-- [x] Add taxi request intake, admin fare/driver assignment and trip-status management. Dedicated driver/operator portal and live dispatch remain.
+- [x] Add taxi request intake, driver accounts with generated IDs, driver sign-in, assigned-trip dashboard, driver status updates, and admin fare/driver assignment. Live dispatch/GPS and shift scheduling remain.
 - [ ] Reports for fleet utilization, revenue, receivables and agent performance.
 
 ### Gate 4 — customer experience and launch
@@ -106,5 +106,5 @@ Build an independent car-rental and taxi-booking platform with a public customer
 - Privacy policy, location-sharing notice and retention policy.
 - Production database and service credentials, configured privately by the owner.
 
-## Implementation status on `feature/drivego-platform-foundation`\n\nThe branch now contains the first delivery increment for agent accounts and commissions, MongoDB-backed sessions, admin bootstrap/login, transactional rental booking creation, configurable rental plans, payment receipts/refunds, taxi request intake/dispatch controls, customer account history pages, and an expanded admin dashboard. These additions have been committed to the feature branch and are not merged or deployed. The repository CI workflow has been expanded, but no successful workflow run or live MongoDB integration test has yet been observed; treat runtime behavior as unverified until CI and replica-set tests pass.\n\n## Current repository baseline
+## Implementation status on `feature/drivego-platform-foundation`\n\nThe branch now contains the first delivery increment for agent and driver accounts, MongoDB-backed sessions, admin bootstrap/login, transactional rental booking creation, configurable rental plans, payment receipts/refunds, taxi request intake/dispatch controls, customer account history pages, and an expanded admin dashboard. These additions have been committed to the feature branch and are not merged or deployed. The repository CI workflow has been expanded, but no successful workflow run or live MongoDB integration test has yet been observed; treat runtime behavior as unverified until CI and replica-set tests pass.\n\n## Current repository baseline
 The repository already has an Express/Mongoose application, customer registration/login, a basic vehicle catalogue, booking requests, an admin API and an admin dashboard. These are a starter baseline, not a finished production platform. Existing documentation explicitly identifies incomplete authentication/session hardening and production setup; the delivery gates above must be completed and tested before launch.
