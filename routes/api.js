@@ -399,7 +399,7 @@ router.patch('/admin/taxi-rides/:id', requireAdmin, asyncRoute(async (req, res) 
   if (req.body.driverName !== undefined) update.driverName = String(req.body.driverName).trim().slice(0,120);
   if (req.body.driverPhone !== undefined) update.driverPhone = String(req.body.driverPhone).trim().slice(0,40);
   if (req.body.operatorNotes !== undefined) update.operatorNotes = String(req.body.operatorNotes).trim().slice(0,500);
-  if (req.body.quotedFare !== undefined) {
+  if (req.body.quotedFare !== undefined && req.body.quotedFare !== null && req.body.quotedFare !== '') {
     const fare = Number(req.body.quotedFare);
     if (!Number.isFinite(fare) || fare < 0) return res.status(400).json({ error: 'Taxi fare must be zero or greater.' });
     update.quotedFare = fare;
