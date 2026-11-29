@@ -18,10 +18,9 @@ const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next))
 
 
 router.post('/admin/auth/bootstrap', asyncRoute(async (req, res) => {
-  if (!process.env.ADMIN_BOOTSTRAP_TOKEN || !crypto.timingSafeEqual(
-    Buffer.from(String(req.body.bootstrapToken || '')),
-    Buffer.from(String(process.env.ADMIN_BOOTSTRAP_TOKEN))
-  )) return res.status(403).json({ error: 'Invalid administrator setup token.' });
+  const suppliedToken = Buffer.from(String(req.body.bootstrapToken || ''));
+  const expectedToken = Buffer.from(String(process.env.ADMIN_BOOTSTRAP_TOKEN || ''));
+  if (!expectedToken.length || suppliedToken.length !== expectedToken.length || !crypto.timingSafeEqual(suppliedToken, expectedToken)) return res.status(403).json({ error: 'Invalid administrator setup token.' });
   const Admin = require('../Models/adminModel');
   if (await Admin.exists({})) return res.status(409).json({ error: 'An administrator account already exists. Ask an existing administrator to manage access.' });
   const fullName = String(req.body.fullName || '').trim();
@@ -268,6 +267,79 @@ router.post('/admin/bookings/:id/payments', requireAdmin, asyncRoute(async (req,
     await session.endSession();
   }
   res.status(201).json({ message: 'Payment recorded.', payment, booking: updatedBooking });
+}));
+
+
+router.get('/rental-plans', asyncRoute(async (req, res) => {
+  const RentalPlan = require('../Models/rentalPlanModel');
+  let plans = await RentalPlan.find({ active: true }).sort({ durationDays: 1 }).lean();
+  if (!plans.length) plans = [
+    { code: 'daily', label: 'Daily', durationDays: 1, discountPercent: 0 },
+    { code: 'weekly', label: 'Weekly', durationDays: 7, discountPercent: 0 },
+    { code: 'monthly', label: 'Monthly', durationDays: 30, discountPercent: 0 }
+  ];
+  res.json({ plans });
+}));
+
+router.put('/admin/rental-plans/:code', requireAdmin, asyncRoute(async (req, res) => {
+  const code = String(req.params.code || '');
+  if (!['daily','weekly','monthly'].includes(code)) return res.status(400).json({ error: 'Invalid rental plan.' });
+  const label = String(req.body.label || '').trim();
+  const durationDays = Number(req.body.durationDays);
+  const discountPercent = Number(req.body.discountPercent);
+  if (!label || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365 || !Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return res.status(400).json({ error: 'Provide a plan name, duration (1–365 days), and discount (0–100%).' });
+  const plan = await require('../Models/rentalPlanModel').findOneAndUpdate(
+    { code }, { code, label, durationDays, discountPercent, active: req.body.active !== false },
+    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+  );
+  res.json({ plan });
+}));
+
+router.post('/taxi-rides', asyncRoute(async (req, res) => {
+  const customerUser = req.session && req.session.userId ? req.session.userId : null;
+  const customerName = String(req.body.customerName || '').trim();
+  const customerEmail = String(req.body.customerEmail || '').trim().toLowerCase();
+  const customerPhone = String(req.body.customerPhone || '').trim();
+  const pickupAddress = String(req.body.pickupAddress || '').trim();
+  const dropoffAddress = String(req.body.dropoffAddress || '').trim();
+  const scheduledAt = new Date(req.body.scheduledAt);
+  const passengers = Number(req.body.passengers || 1);
+  const vehicleType = String(req.body.vehicleType || 'standard');
+  if (!customerName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) || !customerPhone || !pickupAddress || !dropoffAddress || !Number.isFinite(scheduledAt.getTime()) || scheduledAt < new Date() || !Number.isInteger(passengers) || passengers < 1 || passengers > 8 || !['standard','comfort','van'].includes(vehicleType)) return res.status(400).json({ error: 'Enter valid contact, pickup/drop-off, future pickup time, passenger count and vehicle type.' });
+  const ride = await require('../Models/taxiRideModel').create({ customerUser, customerName, customerEmail, customerPhone, pickupAddress, dropoffAddress, scheduledAt, passengers, vehicleType });
+  res.status(201).json({ message: 'Taxi request received. The operations team will confirm your fare and driver.', ride });
+}));
+
+router.get('/my/taxi-rides', asyncRoute(async (req, res) => {
+  if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Sign in to view your taxi requests.' });
+  const rides = await require('../Models/taxiRideModel').find({ customerUser: req.session.userId }).sort({ createdAt: -1 }).lean();
+  res.json({ rides });
+}));
+
+router.get('/admin/taxi-rides', requireAdmin, asyncRoute(async (req, res) => {
+  const rides = await require('../Models/taxiRideModel').find().sort({ scheduledAt: 1 }).lean();
+  res.json({ rides });
+}));
+
+router.patch('/admin/taxi-rides/:id', requireAdmin, asyncRoute(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid taxi request ID.' });
+  const allowed = ['requested','confirmed','driver_assigned','on_trip','completed','cancelled'];
+  const update = {};
+  if (req.body.status !== undefined) {
+    if (!allowed.includes(req.body.status)) return res.status(400).json({ error: 'Invalid taxi ride status.' });
+    update.status = req.body.status;
+  }
+  if (req.body.driverName !== undefined) update.driverName = String(req.body.driverName).trim().slice(0,120);
+  if (req.body.driverPhone !== undefined) update.driverPhone = String(req.body.driverPhone).trim().slice(0,40);
+  if (req.body.operatorNotes !== undefined) update.operatorNotes = String(req.body.operatorNotes).trim().slice(0,500);
+  if (req.body.quotedFare !== undefined) {
+    const fare = Number(req.body.quotedFare);
+    if (!Number.isFinite(fare) || fare < 0) return res.status(400).json({ error: 'Taxi fare must be zero or greater.' });
+    update.quotedFare = fare;
+  }
+  const ride = await require('../Models/taxiRideModel').findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+  if (!ride) return res.status(404).json({ error: 'Taxi request not found.' });
+  res.json({ ride });
 }));
 
 // Location sharing is opt-in per booking. Admins cannot enable it on a customer's behalf.
