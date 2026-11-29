@@ -14,6 +14,7 @@ var apiRouter = require('./routes/api');
 var agentsRouter = require('./routes/agents');
 
 var app = express();
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
 // A random fallback is convenient locally, but it invalidates sessions on restart.
 // Production must provide a stable secret through the hosting environment.
