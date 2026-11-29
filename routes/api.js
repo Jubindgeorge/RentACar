@@ -181,6 +181,49 @@ router.get('/admin/bookings', requireAdmin, asyncRoute(async (req, res) => {
 }));
 
 
+
+router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid payment ID.' });
+  const session = await mongoose.startSession();
+  let payment;
+  let booking;
+  try {
+    await session.withTransaction(async () => {
+      const Payment = require('../Models/paymentModel');
+      payment = await Payment.findById(req.params.id).session(session);
+      if (!payment) {
+        const error = new Error('Payment not found.');
+        error.code = 'PAYMENT_NOT_FOUND';
+        throw error;
+      }
+      if (payment.status !== 'completed') {
+        const error = new Error('Only completed payments can be refunded once.');
+        error.code = 'PAYMENT_NOT_REFUNDABLE';
+        throw error;
+      }
+      booking = await Booking.findById(payment.booking).session(session);
+      if (!booking) {
+        const error = new Error('Linked booking not found.');
+        error.code = 'BOOKING_NOT_FOUND';
+        throw error;
+      }
+      payment.status = 'refunded';
+      payment.refundedAt = new Date();
+      payment.notes = [payment.notes, String(req.body.reason || 'Refund recorded by administrator').trim().slice(0, 300)].filter(Boolean).join(' | ').slice(0, 500);
+      await payment.save({ session });
+      booking.amountPaid = Math.max(0, Math.round((booking.amountPaid - payment.amount) * 100) / 100);
+      booking.paymentStatus = booking.amountPaid === 0 ? 'refunded' : 'partial';
+      await booking.save({ session });
+    });
+  } catch (error) {
+    if (['PAYMENT_NOT_FOUND','PAYMENT_NOT_REFUNDABLE','BOOKING_NOT_FOUND'].includes(error.code)) return res.status(error.code === 'PAYMENT_NOT_FOUND' ? 404 : 409).json({ error: error.message });
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+  res.json({ message: 'Refund recorded. Coordinate the actual transfer through the payment provider or bank.', payment, booking });
+}));
+
 router.get('/admin/payments', requireAdmin, asyncRoute(async (req, res) => {
   const payments = await require('../Models/paymentModel').find().populate('booking','customerName totalPrice currency').sort({ createdAt: -1 }).limit(500).lean();
   res.json({ payments });
