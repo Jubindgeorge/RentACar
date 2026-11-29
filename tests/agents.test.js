@@ -35,3 +35,20 @@ test('admin booking status endpoint remains present for completion-triggered com
   const route=api.stack.find(x=>x.route&&x.route.path==='/admin/bookings/:id/status');
   assert.ok(route);
 });
+
+test('reservation helper uses a transaction and serializes writes on the vehicle record', () => {
+  const helper = require('../services/createBookingWithoutOverlap').toString();
+  assert.match(helper, /withTransaction/);
+  assert.match(helper, /\$inc: \{ bookingVersion: 1 \}/);
+  assert.match(helper, /BOOKING_CONFLICT/);
+});
+
+test('session store is backed by MongoDB with expiry cleanup', () => {
+  const MongoSessionStore = require('../middleware/mongoSessionStore');
+  const store = new MongoSessionStore();
+  assert.equal(typeof store.get, 'function');
+  assert.equal(typeof store.set, 'function');
+  assert.equal(typeof store.destroy, 'function');
+  assert.equal(typeof store.touch, 'function');
+  assert.match(MongoSessionStore.toString(), /createIndex/);
+});
