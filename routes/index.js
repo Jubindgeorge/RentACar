@@ -20,5 +20,7 @@ router.get('/cars', (req, res) => res.redirect('/fleet'));
 router.get('/carslist', (req, res) => res.redirect('/fleet'));
 router.get('/About', (req, res) => res.redirect('/users/About'));
 router.get('/admin/dashboard', (req, res) => res.render('admin/dashboard'));
+router.get('/agent/login', (req, res) => res.render('agent/login'));
+router.get('/agent/dashboard', (req, res) => res.render('agent/dashboard'));
 
 module.exports = router;
