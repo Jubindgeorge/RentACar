@@ -40,6 +40,8 @@ jobs:
           node --check Models/commissionEventModel.js
           node --check Models/driverModel.js
           node --check middleware/requireDriver.js
+          node --check middleware/csrfOriginGuard.js
+          node --check middleware/loginRateLimit.js
           node --check routes/drivers.js
           node --check middleware/requireAgent.js
           node --check middleware/mongoSessionStore.js
