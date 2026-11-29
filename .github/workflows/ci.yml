@@ -70,17 +70,6 @@ jobs:
 
   mongo-integration:
     runs-on: ubuntu-latest
-    services:
-      mongodb:
-        image: mongo:7
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/drivego_ci?replicaSet=rs0&directConnection=true
     steps:
@@ -90,16 +79,18 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm install --ignore-scripts
-      - name: Initialise MongoDB replica set
+      - name: Start MongoDB replica set
         run: |
-          for attempt in {1..20}; do
-            if mongosh "$MONGODB_URI" --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})' 2>/dev/null; then
+          docker run -d --name drivego-mongo -p 27017:27017 mongo:7 mongod --replSet rs0 --bind_ip_all
+          for attempt in {1..30}; do
+            if docker exec drivego-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -q 1; then
               break
             fi
             sleep 2
           done
+          docker exec drivego-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
           for attempt in {1..30}; do
-            if mongosh "$MONGODB_URI" --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
+            if docker exec drivego-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
               exit 0
             fi
             sleep 2
