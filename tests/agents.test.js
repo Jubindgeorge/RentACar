@@ -15,6 +15,8 @@ test('agent records have unique IDs and bounded commission configuration', () =>
 test('bookings can be attributed to an agent and a customer account', () => {
   assert.ok(Booking.schema.path('agent'));
   assert.ok(Booking.schema.path('customerUser'));
+  assert.equal(Booking.schema.path('customerClaimTokenHash').options.select, false);
+  assert.ok(Booking.schema.path('customerClaimedAt'));
   assert.deepEqual(Booking.schema.path('rentalPlan').enumValues, ['daily','weekly','monthly']);
 });
 
@@ -102,4 +104,22 @@ test('customer booking cancellation route is present and ownership-scoped in han
 test('security middleware is installed for origin checks and login rate limiting', () => {
   assert.equal(typeof require('../middleware/csrfOriginGuard'), 'function');
   assert.equal(typeof require('../middleware/loginRateLimit'), 'function');
+});
+
+test('agent-created booking handoff uses a one-time hashed customer claim token', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  const apiSource = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  assert.match(source, /randomBytes\(32\)/);
+  assert.match(source, /customerClaimTokenHash/);
+  assert.match(source, /customerClaimToken\}/);
+  assert.match(apiSource, /router\.post\('\/my\/bookings\/claim'/);
+  assert.match(apiSource, /customerEmail: customer\.email\.toLowerCase\(\)/);
+  assert.match(apiSource, /customerClaimTokenHash: tokenHash, customerUser: null/);
+  assert.match(apiSource, /customerClaimTokenHash: 1/);
+});
+
+test('legacy customer guard recognizes the current userId session and login route', () => {
+  const source = require('fs').readFileSync(require.resolve('../middleware/checkUser'), 'utf8');
+  assert.match(source, /req\.session\.userId/);
+  assert.match(source, /\/users\/login/);
 });
