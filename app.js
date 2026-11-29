@@ -10,6 +10,7 @@ var con = require('./config/config');
 var indexRouter = require('./routes/index');
 var usersRouter = require('./routes/users');
 var apiRouter = require('./routes/api');
+var agentsRouter = require('./routes/agents');
 
 var app = express();
 
@@ -44,6 +45,7 @@ con().catch(error => {
 });
 
 app.use('/api', apiRouter);
+app.use('/api/agents', agentsRouter);
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
 
