@@ -90,11 +90,18 @@ router.post('/bookings', asyncRoute(async (req, res) => {
   const locationAccessTokenHash = crypto.createHash('sha256').update(locationAccessToken).digest('hex');
   const booking = await Booking.create({
     locationAccessTokenHash,
-    car: car._id, customerName: customerName.trim(), customerEmail: customerEmail.trim().toLowerCase(),
+    car: car._id, customerUser: req.session.userId, customerName: customerName.trim(), customerEmail: customerEmail.trim().toLowerCase(),
     customerPhone: customerPhone.trim(), pickupLocation: pickupLocation.trim(), dropoffLocation: dropoffLocation.trim(),
     pickupAt: start, dropoffAt: end, totalPrice: days * car.dailyRate, currency: car.currency
   });
   res.status(201).json({ message: 'Booking request received. Save the location access token securely; it is shown only once.', booking, locationAccessToken });
+}));
+
+
+router.get('/my/bookings', asyncRoute(async (req, res) => {
+  if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in.' });
+  const bookings = await Booking.find({ customerUser: req.session.userId }).populate('car', 'name brand model imageUrl').sort({ createdAt: -1 }).lean();
+  res.json({ bookings });
 }));
 
 router.get('/admin/users', requireAdmin, asyncRoute(async (req, res) => {
