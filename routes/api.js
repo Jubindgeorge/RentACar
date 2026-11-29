@@ -117,9 +117,32 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid booking ID.' });
   const allowed = ['pending','confirmed','active','completed','cancelled'];
   if (!allowed.includes(req.body.status)) return res.status(400).json({ error: 'Invalid booking status.' });
-  const booking = await Booking.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true, runValidators: true });
+  const booking = await Booking.findById(req.params.id);
   if (!booking) return res.status(404).json({ error: 'Booking not found.' });
-  res.json({ message: 'Booking status updated.', booking });
+  if (booking.status === 'completed' && req.body.status !== 'completed') return res.status(409).json({ error: 'Completed bookings cannot be reopened through this endpoint.' });
+  booking.status = req.body.status;
+  await booking.save();
+  let commission = null;
+  if (booking.status === 'completed' && booking.agent) {
+    const Agent = require('../Models/agentModel');
+    const Commission = require('../Models/commissionModel');
+    const agent = await Agent.findById(booking.agent);
+    if (agent) {
+      const existing = await Commission.findOne({ booking: booking._id });
+      if (!existing) {
+        const amount = agent.commissionType === 'percentage'
+          ? Math.round(booking.totalPrice * agent.commissionValue) / 100
+          : agent.commissionValue;
+        commission = await Commission.create({
+          booking: booking._id, agent: agent._id, agentIdSnapshot: booking.agentIdSnapshot || agent.agentId,
+          basisAmount: booking.totalPrice, currency: booking.currency,
+          ruleType: agent.commissionType, ruleValue: agent.commissionValue,
+          amount: Math.round(amount * 100) / 100
+        });
+      } else commission = existing;
+    }
+  }
+  res.json({ message: 'Booking status updated.', booking, commission });
 }));
 
 // Location sharing is opt-in per booking. Admins cannot enable it on a customer's behalf.
