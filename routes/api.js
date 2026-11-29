@@ -239,7 +239,7 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
 router.get('/admin/payments', requireAdmin, asyncRoute(async (req, res) => {
   const payments = await require('../Models/paymentModel').find().populate('booking','customerName totalPrice currency').sort({ createdAt: -1 }).limit(500).lean();
   res.json({ payments });
-});
+}));
 
 router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid booking ID.' });
