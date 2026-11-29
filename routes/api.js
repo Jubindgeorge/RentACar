@@ -16,6 +16,55 @@ function hasBookingAccess(booking, req) {
 }
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+
+router.post('/admin/auth/bootstrap', asyncRoute(async (req, res) => {
+  if (!process.env.ADMIN_BOOTSTRAP_TOKEN || !crypto.timingSafeEqual(
+    Buffer.from(String(req.body.bootstrapToken || '')),
+    Buffer.from(String(process.env.ADMIN_BOOTSTRAP_TOKEN))
+  )) return res.status(403).json({ error: 'Invalid administrator setup token.' });
+  const Admin = require('../Models/adminModel');
+  if (await Admin.exists({})) return res.status(409).json({ error: 'An administrator account already exists. Ask an existing administrator to manage access.' });
+  const fullName = String(req.body.fullName || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12) return res.status(400).json({ error: 'Enter a valid name/email and a password of at least 12 characters.' });
+  const admin = await Admin.create({ fullName, email, password });
+  await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
+  req.session.role = 'admin';
+  req.session.adminId = admin._id.toString();
+  req.session.adminAuthenticated = true;
+  await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+  res.status(201).json({ message: 'Administrator account created.', admin: { fullName, email } });
+}));
+
+router.post('/admin/auth/login', asyncRoute(async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  const Admin = require('../Models/adminModel');
+  const admin = await Admin.findOne({ email, active: true }).select('+password');
+  if (!admin || !(await admin.verifyPassword(password))) return res.status(401).json({ error: 'Email or password is incorrect.' });
+  await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
+  req.session.role = 'admin';
+  req.session.adminId = admin._id.toString();
+  req.session.adminAuthenticated = true;
+  await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+  res.json({ message: 'Administrator signed in.', admin: { fullName: admin.fullName, email: admin.email } });
+}));
+
+router.get('/admin/auth/me', requireAdmin, asyncRoute(async (req, res) => {
+  const admin = await require('../Models/adminModel').findById(req.session.adminId).select('fullName email active').lean();
+  if (!admin || !admin.active) return res.status(401).json({ error: 'Administrator account is inactive.' });
+  res.json({ admin });
+}));
+
+router.post('/admin/auth/logout', requireAdmin, (req, res, next) => {
+  req.session.destroy(error => {
+    if (error) return next(error);
+    res.clearCookie('rentacar.sid');
+    res.json({ message: 'Administrator signed out.' });
+  });
+});
+
 router.get('/health', (req, res) => {
   res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({
     ok: mongoose.connection.readyState === 1,
