@@ -5,6 +5,7 @@ const Car = require('../Models/carModel');
 const Booking = require('../Models/bookingModel');
 const requireAdmin = require('../middleware/requireAdmin');
 const createBookingWithoutOverlap = require('../services/createBookingWithoutOverlap');
+const loginRateLimit = require('../middleware/loginRateLimit');
 
 const router = express.Router();
 function hasBookingAccess(booking, req) {
@@ -36,7 +37,7 @@ router.post('/admin/auth/bootstrap', asyncRoute(async (req, res) => {
   res.status(201).json({ message: 'Administrator account created.', admin: { fullName, email } });
 }));
 
-router.post('/admin/auth/login', asyncRoute(async (req, res) => {
+router.post('/admin/auth/login', loginRateLimit, asyncRoute(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   const Admin = require('../Models/adminModel');
