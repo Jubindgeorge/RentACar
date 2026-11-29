@@ -92,3 +92,9 @@ test('driver API exposes login, assigned trips and admin account management', ()
   const paths = drivers.stack.filter(x=>x.route).map(x=>x.route.path);
   for (const path of ['/login','/me','/rides/:id/status','/admin']) assert.ok(paths.includes(path), path);
 });
+
+test('customer booking cancellation route is present and ownership-scoped in handler source', () => {
+  const apiSource = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  assert.match(apiSource, /router\.post\('\/my\/bookings\/:id\/cancel'/);
+  assert.match(apiSource, /customerUser: req\.session\.userId/);
+});
