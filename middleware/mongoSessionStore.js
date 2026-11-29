@@ -50,7 +50,7 @@ class MongoSessionStore extends session.Store {
     const expiresAt = sess.cookie && sess.cookie.expires
       ? new Date(sess.cookie.expires)
       : new Date(Date.now() + Number(sess.cookie && sess.cookie.maxAge || 86400000));
-    collection.updateOne({ _id: sid }, { $set: { expiresAt } }).then(() => callback()).catch(callback);
+    collection.updateOne({ _id: sid }, { $set: { session: sess, expiresAt } }).then(() => callback()).catch(callback);
   }
 
   destroy(sid, callback = () => {}) {
