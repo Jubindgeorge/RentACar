@@ -59,3 +59,24 @@ test('payment ledger captures method, amount, currency and controlled status', (
   assert.deepEqual(Payment.schema.path('method').enumValues, ['cash','card','bank_transfer','online']);
   assert.deepEqual(Payment.schema.path('status').enumValues, ['completed','refunded']);
 });
+
+test('administrator, taxi and rental plan schemas enforce controlled values', () => {
+  const Admin = require('../Models/adminModel');
+  const TaxiRide = require('../Models/taxiRideModel');
+  const RentalPlan = require('../Models/rentalPlanModel');
+  assert.equal(Admin.schema.path('singletonKey').options.unique, true);
+  assert.deepEqual(TaxiRide.schema.path('status').enumValues, ['requested','confirmed','driver_assigned','on_trip','completed','cancelled']);
+  assert.deepEqual(RentalPlan.schema.path('code').enumValues, ['daily','weekly','monthly']);
+});
+
+test('commission changes have an immutable audit-event model', () => {
+  const Event = require('../Models/commissionEventModel');
+  assert.ok(Event.schema.path('commission'));
+  assert.ok(Event.schema.path('fromStatus'));
+  assert.ok(Event.schema.path('toStatus'));
+});
+
+test('API includes admin authentication, payments, taxi and rental plans', () => {
+  const paths = api.stack.filter(x=>x.route).map(x=>x.route.path);
+  for (const path of ['/admin/auth/bootstrap','/admin/auth/login','/admin/auth/me','/admin/auth/logout','/admin/payments','/admin/payments/:id/refund','/taxi-rides','/my/taxi-rides','/admin/taxi-rides','/rental-plans','/admin/rental-plans/:code']) assert.ok(paths.includes(path), path);
+});
