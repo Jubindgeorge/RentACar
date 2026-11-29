@@ -121,11 +121,17 @@ router.patch('/admin/commissions/:id/status',requireAdmin,asyncRoute(async(req,r
  if(!['approved','paid','reversed'].includes(status))return res.status(400).json({error:'Status must be approved, paid or reversed.'});
  const commission=await Commission.findById(req.params.id);
  if(!commission)return res.status(404).json({error:'Commission not found.'});
- if(commission.status==='reversed')return res.status(409).json({error:'Reversed commission cannot be changed.'});
- if(status==='paid'&&commission.status!=='approved')return res.status(409).json({error:'Approve commission before marking it paid.'});
+ const fromStatus=commission.status;
+ const allowed=(fromStatus==='pending'&&['approved','reversed'].includes(status))||(fromStatus==='approved'&&['paid','reversed'].includes(status));
+ if(!allowed)return res.status(409).json({error:'Invalid commission transition. Paid commissions cannot be reversed here; record a separate adjustment/refund workflow.'});
  commission.status=status;
  if(status==='paid')commission.paidAt=new Date();
  await commission.save();
+ await require('../Models/commissionEventModel').create({
+  commission:commission._id,fromStatus,toStatus:status,
+  actorAdmin:req.session.adminId||null,
+  note:String(req.body.note||'').trim().slice(0,500)
+ });
  res.json({commission});
 }));
 
