@@ -80,3 +80,15 @@ test('API includes admin authentication, payments, taxi and rental plans', () =>
   const paths = api.stack.filter(x=>x.route).map(x=>x.route.path);
   for (const path of ['/admin/auth/bootstrap','/admin/auth/login','/admin/auth/me','/admin/auth/logout','/admin/payments','/admin/payments/:id/refund','/taxi-rides','/my/taxi-rides','/admin/taxi-rides','/rental-plans','/admin/rental-plans/:code']) assert.ok(paths.includes(path), path);
 });
+
+test('driver accounts have unique generated IDs and bounded trip ownership', () => {
+  const Driver = require('../Models/driverModel');
+  const TaxiRide = require('../Models/taxiRideModel');
+  assert.equal(Driver.schema.path('driverId').options.unique, true);
+  assert.ok(TaxiRide.schema.path('driver'));
+});
+test('driver API exposes login, assigned trips and admin account management', () => {
+  const drivers = require('../routes/drivers');
+  const paths = drivers.stack.filter(x=>x.route).map(x=>x.route.path);
+  for (const path of ['/login','/me','/rides/:id/status','/admin']) assert.ok(paths.includes(path), path);
+});
