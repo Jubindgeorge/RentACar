@@ -43,7 +43,7 @@ router.get('/carslist', (req, res) => res.redirect('/fleet'));
 router.get('/list', (req, res) => res.redirect('/fleet'));
 router.get('/About', (req, res) => res.render('user/About'));
 
-router.post('/register', async (req, res, next) => {
+router.post('/register', loginRateLimit, async (req, res, next) => {
   try {
     const fullname = String(req.body.fullname || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
