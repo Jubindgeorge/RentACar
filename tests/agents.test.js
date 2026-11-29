@@ -52,3 +52,10 @@ test('session store is backed by MongoDB with expiry cleanup', () => {
   assert.equal(typeof store.touch, 'function');
   assert.match(MongoSessionStore.toString(), /createIndex/);
 });
+
+test('payment ledger captures method, amount, currency and controlled status', () => {
+  const Payment = require('../Models/paymentModel');
+  assert.equal(Payment.schema.path('amount').options.min, 0.01);
+  assert.deepEqual(Payment.schema.path('method').enumValues, ['cash','card','bank_transfer','online']);
+  assert.deepEqual(Payment.schema.path('status').enumValues, ['completed','refunded']);
+});
