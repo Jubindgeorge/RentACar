@@ -2,7 +2,7 @@ name: DriveGo and RentACar checks
 
 on:
   push:
-    branches: [main, sub]
+    branches: [main, sub, 'feature/**']
   pull_request:
     branches: [main, sub]
 
@@ -55,7 +55,7 @@ jobs:
           for source, target in [('views/user/fleet.hbs', '/tmp/fleet-inline.js'), ('views/admin/dashboard.hbs', '/tmp/admin-inline.js'), ('views/agent/login.hbs', '/tmp/agent-login-inline.js'), ('views/agent/dashboard.hbs', '/tmp/agent-dashboard-inline.js'), ('views/admin/login.hbs', '/tmp/admin-login-inline.js'), ('views/admin/setup.hbs', '/tmp/admin-setup-inline.js'), ('views/user/account.hbs', '/tmp/account-inline.js'), ('views/user/taxi.hbs', '/tmp/taxi-inline.js'), ('views/driver/login.hbs', '/tmp/driver-login-inline.js'), ('views/driver/dashboard.hbs', '/tmp/driver-dashboard-inline.js')]:
               html = Path(source).read_text()
               scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
-              Path(target).write_text('\n'.join(scripts))
+              Path(target).write_text('\\n'.join(scripts))
           PY
           node --check /tmp/fleet-inline.js
           node --check /tmp/admin-inline.js
@@ -67,3 +67,44 @@ jobs:
           node --check /tmp/taxi-inline.js
           node --check /tmp/driver-login-inline.js
           node --check /tmp/driver-dashboard-inline.js
+
+  mongo-integration:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/drivego_ci?replicaSet=rs0&directConnection=true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm install --ignore-scripts
+      - name: Initialise MongoDB replica set
+        run: |
+          for attempt in {1..20}; do
+            if mongosh "$MONGODB_URI" --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})' 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          for attempt in {1..30}; do
+            if mongosh "$MONGODB_URI" --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MongoDB replica set did not become primary"
+          exit 1
+      - name: Run MongoDB transaction integration tests
+        run: node --test tests/mongo.integration.test.js
