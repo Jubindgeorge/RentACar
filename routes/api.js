@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const Car = require('../Models/carModel');
 const Booking = require('../Models/bookingModel');
 const requireAdmin = require('../middleware/requireAdmin');
+const createBookingWithoutOverlap = require('../services/createBookingWithoutOverlap');
 
 const router = express.Router();
 function hasBookingAccess(booking, req) {
@@ -69,7 +70,7 @@ router.delete('/admin/cars/:id', requireAdmin, asyncRoute(async (req, res) => {
 
 router.post('/bookings', asyncRoute(async (req, res) => {
   if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in or register before requesting a booking.' });
-  const { carId, customerName, customerEmail, customerPhone, pickupLocation, dropoffLocation, pickupAt, dropoffAt } = req.body;
+  const { carId, customerName, customerPhone, pickupLocation, dropoffLocation, pickupAt, dropoffAt } = req.body;
   if (![carId, customerName, customerEmail, customerPhone, pickupLocation, dropoffLocation, pickupAt, dropoffAt].every(v => typeof v === 'string' && v.trim())) {
     return res.status(400).json({ error: 'Please provide all required booking details.' });
   }
@@ -80,20 +81,25 @@ router.post('/bookings', asyncRoute(async (req, res) => {
   }
   const car = await Car.findOne({ _id: carId, available: true });
   if (!car) return res.status(404).json({ error: 'Car is not available.' });
-  const conflict = await Booking.exists({
-    car: car._id, status: { $in: ['pending','confirmed','active'] },
-    pickupAt: { $lt: end }, dropoffAt: { $gt: start }
-  });
-  if (conflict) return res.status(409).json({ error: 'This car is already booked for part of that time.' });
+  const User = require('../Models/userModel');
+  const customer = await User.findById(req.session.userId).select('fullname email');
+  if (!customer) return res.status(401).json({ error: 'Customer account is no longer available. Please sign in again.' });
   const days = Math.max(1, Math.ceil((end - start) / 86400000));
   const locationAccessToken = crypto.randomBytes(32).toString('hex');
   const locationAccessTokenHash = crypto.createHash('sha256').update(locationAccessToken).digest('hex');
-  const booking = await Booking.create({
-    locationAccessTokenHash,
-    car: car._id, customerUser: req.session.userId, customerName: customerName.trim(), customerEmail: customerEmail.trim().toLowerCase(),
-    customerPhone: customerPhone.trim(), pickupLocation: pickupLocation.trim(), dropoffLocation: dropoffLocation.trim(),
-    pickupAt: start, dropoffAt: end, totalPrice: days * car.dailyRate, currency: car.currency
-  });
+  let booking;
+  try {
+    booking = await createBookingWithoutOverlap(car._id, start, end, {
+      locationAccessTokenHash, customerUser: req.session.userId,
+      customerName: customer.fullname, customerEmail: customer.email,
+      customerPhone: customerPhone.trim(), pickupLocation: pickupLocation.trim(),
+      dropoffLocation: dropoffLocation.trim(), totalPrice: days * car.dailyRate
+    });
+  } catch (error) {
+    if (error.code === 'BOOKING_CONFLICT') return res.status(409).json({ error: error.message });
+    if (error.code === 'VEHICLE_UNAVAILABLE') return res.status(404).json({ error: error.message });
+    throw error;
+  }
   res.status(201).json({ message: 'Booking request received. Save the location access token securely; it is shown only once.', booking, locationAccessToken });
 }));
 
