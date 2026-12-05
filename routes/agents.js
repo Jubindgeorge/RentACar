@@ -123,19 +123,29 @@ router.patch('/admin/commissions/:id/status',requireAdmin,asyncRoute(async(req,r
  if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid commission ID.'});
  const status=req.body.status;
  if(!['approved','paid','reversed'].includes(status))return res.status(400).json({error:'Status must be approved, paid or reversed.'});
- const commission=await Commission.findById(req.params.id);
- if(!commission)return res.status(404).json({error:'Commission not found.'});
- const fromStatus=commission.status;
- const allowed=(fromStatus==='pending'&&['approved','reversed'].includes(status))||(fromStatus==='approved'&&['paid','reversed'].includes(status));
- if(!allowed)return res.status(409).json({error:'Invalid commission transition. Paid commissions cannot be reversed here; record a separate adjustment/refund workflow.'});
- commission.status=status;
- if(status==='paid')commission.paidAt=new Date();
- await commission.save();
- await require('../Models/commissionEventModel').create({
-  commission:commission._id,fromStatus,toStatus:status,
-  actorAdmin:req.session.adminId||null,
-  note:String(req.body.note||'').trim().slice(0,500)
- });
+ const session=await mongoose.startSession();
+ let commission;
+ try{
+  await session.withTransaction(async()=>{
+   commission=await Commission.findById(req.params.id).session(session);
+   if(!commission){const error=new Error('Commission not found.');error.code='COMMISSION_NOT_FOUND';throw error;}
+   const fromStatus=commission.status;
+   const allowed=(fromStatus==='pending'&&['approved','reversed'].includes(status))||(fromStatus==='approved'&&['paid','reversed'].includes(status));
+   if(!allowed){const error=new Error('Invalid commission transition. Paid commissions cannot be reversed here; record a separate adjustment/refund workflow.');error.code='INVALID_COMMISSION_TRANSITION';throw error;}
+   commission.status=status;
+   if(status==='paid')commission.paidAt=new Date();
+   await commission.save({session});
+   await require('../Models/commissionEventModel').create([{
+    commission:commission._id,fromStatus,toStatus:status,
+    actorAdmin:req.session.adminId||null,
+    note:String(req.body.note||'').trim().slice(0,500)
+   }],{session});
+  });
+ }catch(error){
+  if(error.code==='COMMISSION_NOT_FOUND')return res.status(404).json({error:error.message});
+  if(error.code==='INVALID_COMMISSION_TRANSITION')return res.status(409).json({error:error.message});
+  throw error;
+ }finally{await session.endSession();}
  res.json({commission});
 }));
 
