@@ -529,8 +529,8 @@ router.patch('/admin/taxi-rides/:id', requireAdmin, asyncRoute(async (req, res) 
     if (!Number.isFinite(fare) || fare < 0) return res.status(400).json({ error: 'Taxi fare must be zero or greater.' });
     update.quotedFare = Math.round(fare * 100) / 100;
   }
-  const updatedRide = await TaxiRide.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
-  if (!updatedRide) return res.status(404).json({ error: 'Taxi request not found.' });
+  const updatedRide = await TaxiRide.findOneAndUpdate({ _id: req.params.id, status: ride.status }, update, { new: true, runValidators: true });
+  if (!updatedRide) return res.status(409).json({ error: 'Taxi request changed while you were editing it. Refresh and try again.' });
   res.json({ ride: updatedRide });
 }));
 
