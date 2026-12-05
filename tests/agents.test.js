@@ -200,3 +200,21 @@ test('taxi admin updates reject stale concurrent status changes', () => {
   assert.match(source.slice(start, end), /status: ride\.status/);
   assert.match(source.slice(start, end), /Taxi request changed while you were editing it/);
 });
+
+
+test('customer and administrator booking cancellations reverse eligible commissions transactionally', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  const start = source.indexOf("router.post('/my/bookings/:id/cancel'");
+  const end = source.indexOf("router.get('/my/bookings'", start);
+  const customerCancel = source.slice(start, end);
+  assert.match(customerCancel, /withTransaction/);
+  assert.match(customerCancel, /booking\.save\(\{ session \}\)/);
+  assert.match(customerCancel, /commission\.save\(\{ session \}\)/);
+  assert.match(customerCancel, /create\(\[\{/);
+  const adminStart = source.indexOf("router.patch('/admin/bookings/:id/status'");
+  const adminEnd = source.indexOf("router.get('/my/payments'", adminStart);
+  const adminStatus = source.slice(adminStart, adminEnd);
+  assert.match(adminStatus, /nextStatus === 'cancelled'/);
+  assert.match(adminStatus, /Automatically reversed because the administrator cancelled the booking/);
+  assert.match(adminStatus, /create\(\[\{/);
+});
