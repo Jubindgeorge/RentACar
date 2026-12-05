@@ -182,3 +182,21 @@ test('admin taxi dispatch enforces forward trip transitions and active driver as
   assert.match(handler, /active: true/);
   assert.match(handler, /Assign an active driver before setting this ride to driver assigned/);
 });
+
+
+test('deactivated drivers lose API access and driver trip updates are ownership- and state-scoped', () => {
+  const middleware = require('fs').readFileSync(require.resolve('../middleware/requireDriver'), 'utf8');
+  const route = require('fs').readFileSync(require.resolve('../routes/drivers'), 'utf8');
+  assert.match(middleware, /active: true/);
+  assert.match(middleware, /Driver account is inactive/);
+  assert.match(route, /driver:req\.session\.driverId,status:req\.body\.status==='on_trip'\?'driver_assigned':'on_trip'/);
+  assert.match(route, /findOneAndUpdate/);
+});
+
+test('taxi admin updates reject stale concurrent status changes', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  const start = source.indexOf("router.patch('/admin/taxi-rides/:id'");
+  const end = source.indexOf('// Location sharing', start);
+  assert.match(source.slice(start, end), /status: ride\.status/);
+  assert.match(source.slice(start, end), /Taxi request changed while you were editing it/);
+});
