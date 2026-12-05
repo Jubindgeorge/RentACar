@@ -37,6 +37,17 @@ test('admin booking status endpoint remains present for completion-triggered com
   const route=api.stack.find(x=>x.route&&x.route.path==='/admin/bookings/:id/status');
   assert.ok(route);
 });
+test('rental booking status changes follow a forward-only lifecycle and completion is transactional', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  assert.match(source, /pending: \['confirmed', 'cancelled'\]/);
+  assert.match(source, /confirmed: \['active', 'cancelled'\]/);
+  assert.match(source, /active: \['completed', 'cancelled'\]/);
+  assert.match(source, /completed: \[\]/);
+  assert.match(source, /cancelled: \[\]/);
+  assert.match(source, /withTransaction\(async \(\) =>/);
+  assert.match(source, /Commission\.create\(\[\{/);
+  assert.match(source, /INVALID_BOOKING_TRANSITION/);
+});
 
 test('reservation helper uses a transaction and serializes writes on the vehicle record', () => {
   const helper = require('../services/createBookingWithoutOverlap').toString();
