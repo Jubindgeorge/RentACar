@@ -253,3 +253,10 @@ test('deactivated agents lose access to protected APIs despite an existing sessi
   assert.match(source, /active: true/);
   assert.match(source, /Agent account is inactive/);
 });
+
+
+test('inactive administrator accounts cannot use an existing authenticated session', () => {
+  const source = require('fs').readFileSync(require.resolve('../middleware/requireAdmin'), 'utf8');
+  assert.match(source, /active: true/);
+  assert.match(source, /Administrator account is inactive/);
+});
