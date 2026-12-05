@@ -260,3 +260,9 @@ test('inactive administrator accounts cannot use an existing authenticated sessi
   assert.match(source, /active: true/);
   assert.match(source, /Administrator account is inactive/);
 });
+
+
+test('administrator logout remains available when an account is deactivated', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  assert.match(source, /router\.post\('\/admin\/auth\/logout', \(req, res, next\) =>/);
+});
