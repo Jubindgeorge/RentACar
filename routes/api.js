@@ -57,7 +57,7 @@ router.get('/admin/auth/me', requireAdmin, asyncRoute(async (req, res) => {
   res.json({ admin });
 }));
 
-router.post('/admin/auth/logout', requireAdmin, (req, res, next) => {
+router.post('/admin/auth/logout', (req, res, next) => {
   req.session.destroy(error => {
     if (error) return next(error);
     res.clearCookie('rentacar.sid');
