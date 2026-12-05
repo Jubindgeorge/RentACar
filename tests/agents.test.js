@@ -229,3 +229,11 @@ test('claimed agent bookings expose earlier booking payments in customer history
   assert.match(handler, /customerUser: req\.session\.userId/);
   assert.match(handler, /booking: \{ \$in: bookingIds \}/);
 });
+
+
+test('customer payment history displays net paid and refunded amounts', () => {
+  const source = require('fs').readFileSync(require.resolve('../views/user/account.hbs'), 'utf8');
+  assert.match(source, /amountRefunded/);
+  assert.match(source, /net paid/);
+  assert.match(source, /Refunded:/);
+});
