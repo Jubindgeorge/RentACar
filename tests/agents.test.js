@@ -190,6 +190,7 @@ test('deactivated drivers lose API access and driver trip updates are ownership-
   assert.match(middleware, /active: true/);
   assert.match(middleware, /Driver account is inactive/);
   assert.match(route, /driver:req\.session\.driverId,status:req\.body\.status==='on_trip'\?'driver_assigned':'on_trip'/);
+  assert.match(route, /const allowed=\['on_trip','completed'\]/);
   assert.match(route, /findOneAndUpdate/);
 });
 
