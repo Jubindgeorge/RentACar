@@ -409,8 +409,15 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
 router.get('/my/payments', asyncRoute(async (req, res) => {
   if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in.' });
   const Payment = require('../Models/paymentModel');
-  const payments = await Payment.find({ customerUser: req.session.userId })
-    .populate('booking', 'customerName totalPrice currency status')
+  // Include older payments created before an agent-created booking was claimed
+  // by the customer; the booking ownership is the durable relationship.
+  const bookingIds = await Booking.find({ customerUser: req.session.userId }).distinct('_id');
+  const payments = await Payment.find({
+    $or: [
+      { customerUser: req.session.userId },
+      { booking: { $in: bookingIds } }
+    ]
+  }).populate('booking', 'customerName totalPrice currency status')
     .sort({ createdAt: -1 }).lean();
   res.json({ payments });
 }));
