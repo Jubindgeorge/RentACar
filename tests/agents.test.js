@@ -238,3 +238,11 @@ test('customer payment history displays net paid and refunded amounts', () => {
   assert.match(source, /net paid/);
   assert.match(source, /Refunded:/);
 });
+
+
+test('taxi dispatch rejects a conflicting cancel-and-assign update', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  const start = source.indexOf("router.patch('/admin/taxi-rides/:id'");
+  const end = source.indexOf('// Location sharing', start);
+  assert.match(source.slice(start, end), /req\.body\.status === 'cancelled'.*cancelled ride cannot be assigned a driver/s);
+});
