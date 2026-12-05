@@ -266,3 +266,12 @@ test('administrator logout remains available when an account is deactivated', ()
   const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
   assert.match(source, /router\.post\('\/admin\/auth\/logout', \(req, res, next\) =>/);
 });
+
+
+test('customer taxi request history escapes user-controlled ride fields before rendering', () => {
+  const source = require('fs').readFileSync(require.resolve('../views/user/taxi.hbs'), 'utf8');
+  assert.match(source, /const esc=s=>String\(s\?\?''\)/);
+  assert.match(source, /esc\(x\.pickupAddress\)/);
+  assert.match(source, /esc\(x\.dropoffAddress\)/);
+  assert.match(source, /esc\(String\(x\.status\)/);
+});
