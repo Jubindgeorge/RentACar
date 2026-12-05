@@ -30,9 +30,8 @@ router.get('/me',requireDriver,asyncRoute(async(req,res)=>{
 }));
 router.patch('/rides/:id/status',requireDriver,asyncRoute(async(req,res)=>{
   if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid ride ID.'});
-  const allowed=['driver_assigned','on_trip','completed'];
+  const allowed=['on_trip','completed'];
   if(!allowed.includes(req.body.status))return res.status(400).json({error:'Invalid driver trip status.'});
-  const transitions={driver_assigned:['on_trip'],on_trip:['completed']};
   const updatedRide=await TaxiRide.findOneAndUpdate(
     {_id:req.params.id,driver:req.session.driverId,status:req.body.status==='on_trip'?'driver_assigned':'on_trip'},
     {$set:{status:req.body.status}},
