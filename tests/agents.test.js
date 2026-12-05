@@ -275,3 +275,11 @@ test('customer taxi request history escapes user-controlled ride fields before r
   assert.match(source, /esc\(x\.dropoffAddress\)/);
   assert.match(source, /esc\(String\(x\.status\)/);
 });
+
+
+test('agent booking workspace displays the one-time customer claim code after creation', () => {
+  const source = require('fs').readFileSync(require.resolve('../views/agent/dashboard.hbs'), 'utf8');
+  assert.match(source, /Customer claim code/);
+  assert.match(source, /d\.customerClaimToken/);
+  assert.match(source, /shown only once/);
+});
