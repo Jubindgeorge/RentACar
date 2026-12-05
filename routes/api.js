@@ -488,32 +488,50 @@ router.get('/admin/taxi-rides', requireAdmin, asyncRoute(async (req, res) => {
 
 router.patch('/admin/taxi-rides/:id', requireAdmin, asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid taxi request ID.' });
-  const allowed = ['requested','confirmed','driver_assigned','on_trip','completed','cancelled'];
+  const TaxiRide = require('../Models/taxiRideModel');
+  const ride = await TaxiRide.findById(req.params.id);
+  if (!ride) return res.status(404).json({ error: 'Taxi request not found.' });
+  const transitions = {
+    requested: ['confirmed', 'driver_assigned', 'cancelled'],
+    confirmed: ['driver_assigned', 'cancelled'],
+    driver_assigned: ['on_trip', 'cancelled'],
+    on_trip: ['completed'],
+    completed: [],
+    cancelled: []
+  };
   const update = {};
+  let nextStatus = ride.status;
   if (req.body.status !== undefined) {
-    if (!allowed.includes(req.body.status)) return res.status(400).json({ error: 'Invalid taxi ride status.' });
-    update.status = req.body.status;
+    if (!Object.prototype.hasOwnProperty.call(transitions, req.body.status)) return res.status(400).json({ error: 'Invalid taxi ride status.' });
+    if (req.body.status !== ride.status && !transitions[ride.status].includes(req.body.status)) {
+      return res.status(409).json({ error: 'Taxi ride cannot move from ' + ride.status + ' to ' + req.body.status + '.' });
+    }
+    nextStatus = req.body.status;
+    update.status = nextStatus;
   }
   if (req.body.driverId !== undefined) {
     if (!mongoose.isValidObjectId(req.body.driverId)) return res.status(400).json({ error: 'Invalid driver account ID.' });
+    if (!['requested','confirmed','driver_assigned'].includes(ride.status)) return res.status(409).json({ error: 'A driver cannot be assigned or changed after a taxi trip has started or ended.' });
     const driver = await require('../Models/driverModel').findOne({ _id: req.body.driverId, active: true }).select('fullName phone');
     if (!driver) return res.status(404).json({ error: 'Active driver account not found.' });
     update.driver = driver._id;
     update.driverName = driver.fullName;
     update.driverPhone = driver.phone;
-    update.status = 'driver_assigned';
+    nextStatus = 'driver_assigned';
+    update.status = nextStatus;
   }
+  if (nextStatus === 'driver_assigned' && !(update.driver || ride.driver)) return res.status(409).json({ error: 'Assign an active driver before setting this ride to driver assigned.' });
   if (req.body.driverName !== undefined) update.driverName = String(req.body.driverName).trim().slice(0,120);
   if (req.body.driverPhone !== undefined) update.driverPhone = String(req.body.driverPhone).trim().slice(0,40);
   if (req.body.operatorNotes !== undefined) update.operatorNotes = String(req.body.operatorNotes).trim().slice(0,500);
   if (req.body.quotedFare !== undefined && req.body.quotedFare !== null && req.body.quotedFare !== '') {
     const fare = Number(req.body.quotedFare);
     if (!Number.isFinite(fare) || fare < 0) return res.status(400).json({ error: 'Taxi fare must be zero or greater.' });
-    update.quotedFare = fare;
+    update.quotedFare = Math.round(fare * 100) / 100;
   }
-  const ride = await require('../Models/taxiRideModel').findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
-  if (!ride) return res.status(404).json({ error: 'Taxi request not found.' });
-  res.json({ ride });
+  const updatedRide = await TaxiRide.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+  if (!updatedRide) return res.status(404).json({ error: 'Taxi request not found.' });
+  res.json({ ride: updatedRide });
 }));
 
 // Location sharing is opt-in per booking. Admins cannot enable it on a customer's behalf.
