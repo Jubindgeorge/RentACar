@@ -283,3 +283,12 @@ test('agent booking workspace displays the one-time customer claim code after cr
   assert.match(source, /d\.customerClaimToken/);
   assert.match(source, /shown only once/);
 });
+
+
+test('customer account provides a claim-code form for agent-created bookings', () => {
+  const source = require('fs').readFileSync(require.resolve('../views/user/account.hbs'), 'utf8');
+  assert.match(source, /id="claim-form"/);
+  assert.match(source, /name="claimToken"/);
+  assert.match(source, /\/api\/my\/bookings\/claim/);
+  assert.match(source, /signed-in email must match/i);
+});
