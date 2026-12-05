@@ -32,13 +32,18 @@ router.patch('/rides/:id/status',requireDriver,asyncRoute(async(req,res)=>{
   if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid ride ID.'});
   const allowed=['driver_assigned','on_trip','completed'];
   if(!allowed.includes(req.body.status))return res.status(400).json({error:'Invalid driver trip status.'});
-  const ride=await TaxiRide.findOne({_id:req.params.id,driver:req.session.driverId});
-  if(!ride)return res.status(404).json({error:'Assigned ride not found.'});
   const transitions={driver_assigned:['on_trip'],on_trip:['completed']};
-  if(!(transitions[ride.status]||[]).includes(req.body.status))return res.status(409).json({error:'Trip status transition is not allowed.'});
-  ride.status=req.body.status;
-  await ride.save();
-  res.json({ride});
+  const updatedRide=await TaxiRide.findOneAndUpdate(
+    {_id:req.params.id,driver:req.session.driverId,status:req.body.status==='on_trip'?'driver_assigned':'on_trip'},
+    {$set:{status:req.body.status}},
+    {new:true,runValidators:true}
+  );
+  if(!updatedRide){
+    const assignedRide=await TaxiRide.findOne({_id:req.params.id,driver:req.session.driverId}).select('status').lean();
+    if(!assignedRide)return res.status(404).json({error:'Assigned ride not found.'});
+    return res.status(409).json({error:'Trip status transition is not allowed or the ride was updated by another operator.'});
+  }
+  res.json({ride:updatedRide});
 }));
 router.post('/admin',requireAdmin,asyncRoute(async(req,res)=>{
   const fullName=String(req.body.fullName||'').trim(),email=String(req.body.email||'').trim().toLowerCase(),phone=String(req.body.phone||'').trim(),password=String(req.body.password||'');
