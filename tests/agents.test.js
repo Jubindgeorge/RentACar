@@ -155,3 +155,16 @@ test('admin booking controls only offer valid forward lifecycle transitions', ()
   assert.match(source, /active:\['completed','cancelled'\]/);
   assert.match(source, /const choices=\[b\.status,\.\.\.\(next\[b\.status\]\|\|\[\]\)\]/);
 });
+
+
+test('admin commission status and its audit event are committed in one transaction', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  const start = source.indexOf("router.patch('/admin/commissions/:id/status'");
+  const end = source.indexOf('module.exports', start);
+  const handler = source.slice(start, end);
+  assert.match(handler, /startSession\(\)/);
+  assert.match(handler, /withTransaction\(async\(\)=>/);
+  assert.match(handler, /commission\.save\(\{session\}\)/);
+  assert.match(handler, /create\(\[\{/);
+  assert.match(handler, /\{session\}\);/);
+});
