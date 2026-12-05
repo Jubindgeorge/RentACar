@@ -551,6 +551,7 @@ router.patch('/admin/taxi-rides/:id', requireAdmin, asyncRoute(async (req, res) 
     update.status = nextStatus;
   }
   if (req.body.driverId !== undefined) {
+    if (req.body.status === 'cancelled') return res.status(400).json({ error: 'A cancelled ride cannot be assigned a driver in the same update.' });
     if (!mongoose.isValidObjectId(req.body.driverId)) return res.status(400).json({ error: 'Invalid driver account ID.' });
     if (!['requested','confirmed','driver_assigned'].includes(ride.status)) return res.status(409).json({ error: 'A driver cannot be assigned or changed after a taxi trip has started or ended.' });
     const driver = await require('../Models/driverModel').findOne({ _id: req.body.driverId, active: true }).select('fullName phone');
