@@ -218,3 +218,14 @@ test('customer and administrator booking cancellations reverse eligible commissi
   assert.match(adminStatus, /Automatically reversed because the administrator cancelled the booking/);
   assert.match(adminStatus, /create\(\[\{/);
 });
+
+
+test('claimed agent bookings expose earlier booking payments in customer history', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  const start = source.indexOf("router.get('/my/payments'");
+  const end = source.indexOf('// Record a real payment', start);
+  const handler = source.slice(start, end);
+  assert.match(handler, /Booking\.find\(\{ customerUser: req\.session\.userId \}\)\.distinct\('_id'\)/);
+  assert.match(handler, /customerUser: req\.session\.userId/);
+  assert.match(handler, /booking: \{ \$in: bookingIds \}/);
+});
