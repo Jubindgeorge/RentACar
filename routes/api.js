@@ -236,8 +236,8 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
         error.code = 'PAYMENT_NOT_FOUND';
         throw error;
       }
-      if (payment.status !== 'completed') {
-        const error = new Error('Only completed payments can be refunded once.');
+      if (!['completed','partially_refunded'].includes(payment.status)) {
+        const error = new Error('This payment has no refundable balance.');
         error.code = 'PAYMENT_NOT_REFUNDABLE';
         throw error;
       }
@@ -247,12 +247,28 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
         error.code = 'BOOKING_NOT_FOUND';
         throw error;
       }
-      payment.status = 'refunded';
+      const alreadyRefunded = Number(payment.amountRefunded || 0);
+      const refundableBalance = Math.round((payment.amount - alreadyRefunded) * 100) / 100;
+      const requestedRefund = req.body.amount === undefined || req.body.amount === '' ? refundableBalance : Number(req.body.amount);
+      if (!Number.isFinite(requestedRefund) || requestedRefund <= 0 || requestedRefund > refundableBalance + 0.001) {
+        const error = new Error('Refund amount must be greater than zero and cannot exceed this payment’s remaining refundable balance.');
+        error.code = 'INVALID_REFUND_AMOUNT';
+        throw error;
+      }
+      if (requestedRefund > Number(booking.amountPaid || 0) + 0.001) {
+        const error = new Error('Refund exceeds the booking’s recorded net payments. Reconcile the payment ledger first.');
+        error.code = 'REFUND_EXCEEDS_BOOKING_BALANCE';
+        throw error;
+      }
+      payment.amountRefunded = Math.round((alreadyRefunded + requestedRefund) * 100) / 100;
+      payment.status = payment.amountRefunded >= payment.amount - 0.001 ? 'refunded' : 'partially_refunded';
       payment.refundedAt = new Date();
-      payment.notes = [payment.notes, String(req.body.reason || 'Refund recorded by administrator').trim().slice(0, 300)].filter(Boolean).join(' | ').slice(0, 500);
+      payment.notes = [payment.notes, String(req.body.reason || 'Refund recorded by administrator').trim().slice(0, 300), 'Refund: ' + requestedRefund.toFixed(2) + ' ' + payment.currency].filter(Boolean).join(' | ').slice(0, 500);
       await payment.save({ session });
-      booking.amountPaid = Math.max(0, Math.round((booking.amountPaid - payment.amount) * 100) / 100);
-      booking.paymentStatus = booking.amountPaid === 0 ? 'refunded' : 'partial';
+      booking.amountPaid = Math.max(0, Math.round((booking.amountPaid - requestedRefund) * 100) / 100);
+      booking.paymentStatus = booking.amountPaid === 0
+        ? (payment.amountRefunded > 0 ? 'refunded' : 'unpaid')
+        : booking.amountPaid + 0.001 >= booking.totalPrice ? 'paid' : 'partial';
       await booking.save({ session });
       const Commission = require('../Models/commissionModel');
       const commission = await Commission.findOne({ booking: booking._id }).session(session);
@@ -268,7 +284,8 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
       }
     });
   } catch (error) {
-    if (['PAYMENT_NOT_FOUND','PAYMENT_NOT_REFUNDABLE','BOOKING_NOT_FOUND'].includes(error.code)) return res.status(error.code === 'PAYMENT_NOT_FOUND' ? 404 : 409).json({ error: error.message });
+    if (error.code === 'PAYMENT_NOT_FOUND') return res.status(404).json({ error: error.message });
+    if (['PAYMENT_NOT_REFUNDABLE','BOOKING_NOT_FOUND','INVALID_REFUND_AMOUNT','REFUND_EXCEEDS_BOOKING_BALANCE'].includes(error.code)) return res.status(409).json({ error: error.message });
     throw error;
   } finally {
     await session.endSession();
