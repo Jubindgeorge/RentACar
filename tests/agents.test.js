@@ -168,3 +168,17 @@ test('admin commission status and its audit event are committed in one transacti
   assert.match(handler, /create\(\[\{/);
   assert.match(handler, /\{session\}\);/);
 });
+
+
+test('admin taxi dispatch enforces forward trip transitions and active driver assignment', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  const start = source.indexOf("router.patch('/admin/taxi-rides/:id'");
+  const end = source.indexOf('// Location sharing', start);
+  const handler = source.slice(start, end);
+  assert.match(handler, /requested: \['confirmed', 'driver_assigned', 'cancelled'\]/);
+  assert.match(handler, /confirmed: \['driver_assigned', 'cancelled'\]/);
+  assert.match(handler, /driver_assigned: \['on_trip', 'cancelled'\]/);
+  assert.match(handler, /on_trip: \['completed'\]/);
+  assert.match(handler, /active: true/);
+  assert.match(handler, /Assign an active driver before setting this ride to driver assigned/);
+});
