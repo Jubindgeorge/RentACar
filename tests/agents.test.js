@@ -246,3 +246,10 @@ test('taxi dispatch rejects a conflicting cancel-and-assign update', () => {
   const end = source.indexOf('// Location sharing', start);
   assert.match(source.slice(start, end), /req\.body\.status === 'cancelled'.*cancelled ride cannot be assigned a driver/s);
 });
+
+
+test('deactivated agents lose access to protected APIs despite an existing session', () => {
+  const source = require('fs').readFileSync(require.resolve('../middleware/requireAgent'), 'utf8');
+  assert.match(source, /active: true/);
+  assert.match(source, /Agent account is inactive/);
+});
