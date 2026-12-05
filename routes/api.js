@@ -180,20 +180,41 @@ router.post('/my/bookings/claim', asyncRoute(async (req, res) => {
 router.post('/my/bookings/:id/cancel', asyncRoute(async (req, res) => {
   if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Please sign in.' });
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid booking ID.' });
-  const booking = await Booking.findOne({ _id: req.params.id, customerUser: req.session.userId });
-  if (!booking) return res.status(404).json({ error: 'Booking not found for this customer.' });
-  if (!['pending','confirmed'].includes(booking.status) || booking.pickupAt <= new Date()) return res.status(409).json({ error: 'This booking can no longer be cancelled online. Contact the operations team.' });
-  booking.status = 'cancelled';
-  await booking.save();
-  const commission = await require('../Models/commissionModel').findOne({ booking: booking._id });
-  if (commission && ['pending','approved'].includes(commission.status)) {
-    const fromStatus = commission.status;
-    commission.status = 'reversed';
-    await commission.save();
-    await require('../Models/commissionEventModel').create({
-      commission: commission._id, fromStatus, toStatus: 'reversed',
-      note: 'Automatically reversed because the customer cancelled the booking.'
+  const session = await mongoose.startSession();
+  let booking;
+  try {
+    await session.withTransaction(async () => {
+      booking = await Booking.findOne({ _id: req.params.id, customerUser: req.session.userId }).session(session);
+      if (!booking) {
+        const error = new Error('Booking not found for this customer.');
+        error.code = 'BOOKING_NOT_FOUND';
+        throw error;
+      }
+      if (!['pending','confirmed'].includes(booking.status) || booking.pickupAt <= new Date()) {
+        const error = new Error('This booking can no longer be cancelled online. Contact the operations team.');
+        error.code = 'BOOKING_NOT_CANCELLABLE';
+        throw error;
+      }
+      booking.status = 'cancelled';
+      await booking.save({ session });
+      const Commission = require('../Models/commissionModel');
+      const commission = await Commission.findOne({ booking: booking._id }).session(session);
+      if (commission && ['pending','approved'].includes(commission.status)) {
+        const fromStatus = commission.status;
+        commission.status = 'reversed';
+        await commission.save({ session });
+        await require('../Models/commissionEventModel').create([{
+          commission: commission._id, fromStatus, toStatus: 'reversed',
+          note: 'Automatically reversed because the customer cancelled the booking.'
+        }], { session });
+      }
     });
+  } catch (error) {
+    if (error.code === 'BOOKING_NOT_FOUND') return res.status(404).json({ error: error.message });
+    if (error.code === 'BOOKING_NOT_CANCELLABLE') return res.status(409).json({ error: error.message });
+    throw error;
+  } finally {
+    await session.endSession();
   }
   res.json({ message: 'Booking cancelled. Any refund due will be handled by the operations team.', booking });
 }));
@@ -352,6 +373,19 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
             }], { session });
             commission = created[0];
           }
+        }
+      } else if (nextStatus === 'cancelled') {
+        const Commission = require('../Models/commissionModel');
+        commission = await Commission.findOne({ booking: booking._id }).session(session);
+        if (commission && ['pending','approved'].includes(commission.status)) {
+          const fromStatus = commission.status;
+          commission.status = 'reversed';
+          await commission.save({ session });
+          await require('../Models/commissionEventModel').create([{
+            commission: commission._id, fromStatus, toStatus: 'reversed',
+            actorAdmin: req.session.adminId || null,
+            note: 'Automatically reversed because the administrator cancelled the booking.'
+          }], { session });
         }
       }
     });
