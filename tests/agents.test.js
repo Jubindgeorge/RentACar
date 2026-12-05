@@ -70,7 +70,10 @@ test('payment ledger captures method, amount, currency and controlled status', (
   const Payment = require('../Models/paymentModel');
   assert.equal(Payment.schema.path('amount').options.min, 0.01);
   assert.deepEqual(Payment.schema.path('method').enumValues, ['cash','card','bank_transfer','online']);
-  assert.deepEqual(Payment.schema.path('status').enumValues, ['completed','refunded']);
+  assert.deepEqual(Payment.schema.path('status').enumValues, ['completed','partially_refunded','refunded']);
+  assert.equal(Payment.schema.path('amountRefunded').options.min, 0);
+  const refundRoute = api.stack.find(x=>x.route&&x.route.path==='/admin/payments/:id/refund');
+  assert.ok(refundRoute);
 });
 
 test('administrator, taxi and rental plan schemas enforce controlled values', () => {
@@ -133,4 +136,22 @@ test('legacy customer guard recognizes the current userId session and login rout
   const source = require('fs').readFileSync(require.resolve('../middleware/checkUser'), 'utf8');
   assert.match(source, /req\.session\.userId/);
   assert.match(source, /\/users\/login/);
+});
+
+
+test('admin payment refunds support bounded partial refunds and preserve net booking balances', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  assert.match(source, /refundableBalance = Math\.round\(\(payment\.amount - alreadyRefunded\) \* 100\) \/ 100/);
+  assert.match(source, /requestedRefund > refundableBalance \+ 0\.001/);
+  assert.match(source, /requestedRefund > Number\(booking\.amountPaid \|\| 0\) \+ 0\.001/);
+  assert.match(source, /booking\.amountPaid - requestedRefund/);
+  assert.match(source, /partially_refunded/);
+});
+
+test('admin booking controls only offer valid forward lifecycle transitions', () => {
+  const source = require('fs').readFileSync(require.resolve('../views/admin/dashboard.hbs'), 'utf8');
+  assert.match(source, /pending:\['confirmed','cancelled'\]/);
+  assert.match(source, /confirmed:\['active','cancelled'\]/);
+  assert.match(source, /active:\['completed','cancelled'\]/);
+  assert.match(source, /const choices=\[b\.status,\.\.\.\(next\[b\.status\]\|\|\[\]\)\]/);
 });
