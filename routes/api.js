@@ -283,32 +283,73 @@ router.get('/admin/payments', requireAdmin, asyncRoute(async (req, res) => {
 
 router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid booking ID.' });
-  const allowed = ['pending','confirmed','active','completed','cancelled'];
-  if (!allowed.includes(req.body.status)) return res.status(400).json({ error: 'Invalid booking status.' });
-  const booking = await Booking.findById(req.params.id);
-  if (!booking) return res.status(404).json({ error: 'Booking not found.' });
-  if (booking.status === 'completed' && req.body.status !== 'completed') return res.status(409).json({ error: 'Completed bookings cannot be reopened through this endpoint.' });
-  booking.status = req.body.status;
-  await booking.save();
+  const transitions = {
+    pending: ['confirmed', 'cancelled'],
+    confirmed: ['active', 'cancelled'],
+    active: ['completed', 'cancelled'],
+    completed: [],
+    cancelled: []
+  };
+  const nextStatus = String(req.body.status || '');
+  if (!Object.prototype.hasOwnProperty.call(transitions, nextStatus)) return res.status(400).json({ error: 'Invalid booking status.' });
+
+  const session = await mongoose.startSession();
+  let booking;
   let commission = null;
-  if (booking.status === 'completed' && booking.agent) {
-    const Agent = require('../Models/agentModel');
-    const Commission = require('../Models/commissionModel');
-    const agent = await Agent.findById(booking.agent);
-    if (agent) {
-      const existing = await Commission.findOne({ booking: booking._id });
-      if (!existing) {
-        const amount = agent.commissionType === 'percentage'
-          ? Math.round(booking.totalPrice * agent.commissionValue) / 100
-          : agent.commissionValue;
-        commission = await Commission.create({
-          booking: booking._id, agent: agent._id, agentIdSnapshot: booking.agentIdSnapshot || agent.agentId,
-          basisAmount: booking.totalPrice, currency: booking.currency,
-          ruleType: agent.commissionType, ruleValue: agent.commissionValue,
-          amount: Math.round(amount * 100) / 100
-        });
-      } else commission = existing;
+  try {
+    await session.withTransaction(async () => {
+      booking = await Booking.findById(req.params.id).session(session);
+      if (!booking) {
+        const error = new Error('Booking not found.');
+        error.code = 'BOOKING_NOT_FOUND';
+        throw error;
+      }
+      if (booking.status !== nextStatus && !transitions[booking.status].includes(nextStatus)) {
+        const error = new Error(`Booking cannot move from ${booking.status} to ${nextStatus}.`);
+        error.code = 'INVALID_BOOKING_TRANSITION';
+        throw error;
+      }
+
+      if (booking.status !== nextStatus) {
+        booking.status = nextStatus;
+        await booking.save({ session });
+      }
+
+      // Completion and its commission ledger entry commit together. The unique
+      // commission.booking index prevents duplicate payouts under concurrent requests.
+      if (nextStatus === 'completed' && booking.agent) {
+        const Agent = require('../Models/agentModel');
+        const Commission = require('../Models/commissionModel');
+        commission = await Commission.findOne({ booking: booking._id }).session(session);
+        if (!commission) {
+          const agent = await Agent.findById(booking.agent).session(session);
+          if (agent) {
+            const amount = agent.commissionType === 'percentage'
+              ? Math.round(booking.totalPrice * agent.commissionValue) / 100
+              : agent.commissionValue;
+            const created = await Commission.create([{
+              booking: booking._id, agent: agent._id, agentIdSnapshot: booking.agentIdSnapshot || agent.agentId,
+              basisAmount: booking.totalPrice, currency: booking.currency,
+              ruleType: agent.commissionType, ruleValue: agent.commissionValue,
+              amount: Math.round(amount * 100) / 100
+            }], { session });
+            commission = created[0];
+          }
+        }
+      }
+    });
+  } catch (error) {
+    if (error.code === 'BOOKING_NOT_FOUND') return res.status(404).json({ error: error.message });
+    if (error.code === 'INVALID_BOOKING_TRANSITION') return res.status(409).json({ error: error.message });
+    if (error.code === 11000) {
+      commission = await require('../Models/commissionModel').findOne({ booking: req.params.id });
+      if (!commission) throw error;
+      booking = await Booking.findById(req.params.id);
+    } else {
+      throw error;
     }
+  } finally {
+    await session.endSession();
   }
   res.json({ message: 'Booking status updated.', booking, commission });
 }));
