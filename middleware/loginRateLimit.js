@@ -5,6 +5,13 @@ const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 10;
 
 module.exports = function loginRateLimit(req, res, next) {
+  // Authentication routes depend on MongoDB for both account lookup and the
+  // shared rate-limit bucket. Return a controlled readiness response instead
+  // of dereferencing connection.db while the initial connection is pending.
+  if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
+    return res.status(503).json({ error: 'Authentication service is temporarily unavailable. Please try again shortly.' });
+  }
+
   const email = String(req.body.email || req.body.Email || '').trim().toLowerCase();
   const ip = String(req.ip || 'unknown');
   const bucket = Math.floor(Date.now() / WINDOW_MS);
