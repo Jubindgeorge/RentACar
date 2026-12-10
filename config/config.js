@@ -9,7 +9,7 @@ const url = process.env.MONGODB_URI;
 const connectDB = async () => {
   if (!url) {
     throw new Error(
-      "MONGODB_URI is not configured. Add it to the Codespaces environment before starting the app."
+      "MONGODB_URI is not configured. Add it to the local or deployment environment before starting the app."
     );
   }
 
