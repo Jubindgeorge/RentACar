@@ -111,7 +111,12 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
         status: response.status,
         data,
         raw,
-        cookie: setCookie ? setCookie.split(';')[0] : options.cookie || null
+        cookie: setCookie ? setCookie.split(';')[0] : options.cookie || null,
+        securityHeaders: {
+          contentTypeOptions: response.headers.get('x-content-type-options'),
+          frameOptions: response.headers.get('x-frame-options'),
+          referrerPolicy: response.headers.get('referrer-policy')
+        }
       };
     }
 
@@ -125,6 +130,9 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
       }
     });
     assert.equal(admin.status, 201, admin.raw);
+    assert.equal(admin.securityHeaders.contentTypeOptions, 'nosniff');
+    assert.equal(admin.securityHeaders.frameOptions, 'DENY');
+    assert.equal(admin.securityHeaders.referrerPolicy, 'strict-origin-when-cross-origin');
     assert.ok(admin.cookie, 'administrator bootstrap must establish a session');
 
     const car = await request('/api/admin/cars', {
