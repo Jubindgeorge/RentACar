@@ -57,15 +57,23 @@ router.get('/admin',requireAdmin,asyncRoute(async(req,res)=>{
 
 router.patch('/admin/:id',requireAdmin,asyncRoute(async(req,res)=>{
  if(!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({error:'Invalid agent ID.'});
- const update={};
- if(req.body.active!==undefined) update.active=Boolean(req.body.active);
- if(req.body.commissionType!==undefined) update.commissionType=req.body.commissionType;
- if(req.body.commissionValue!==undefined) update.commissionValue=Number(req.body.commissionValue);
- if(update.commissionType&&!['percentage','fixed'].includes(update.commissionType)) return res.status(400).json({error:'Invalid commission type.'});
- if(update.commissionValue!==undefined&&(!Number.isFinite(update.commissionValue)||update.commissionValue<0||update.commissionValue>1000000||(update.commissionType==='percentage'&&update.commissionValue>100))) return res.status(400).json({error:'Invalid commission value.'});
- const agent=await Agent.findByIdAndUpdate(req.params.id,update,{new:true,runValidators:true}).select('-password');
+ const agent=await Agent.findById(req.params.id);
  if(!agent)return res.status(404).json({error:'Agent not found.'});
- res.json({agent});
+ if(req.body.active!==undefined) {
+  if(typeof req.body.active!=='boolean')return res.status(400).json({error:'Active must be a boolean value.'});
+  agent.active=req.body.active;
+ }
+ if(req.body.commissionType!==undefined) {
+  if(!['percentage','fixed'].includes(req.body.commissionType))return res.status(400).json({error:'Invalid commission type.'});
+  agent.commissionType=req.body.commissionType;
+ }
+ if(req.body.commissionValue!==undefined) {
+  const value=Number(req.body.commissionValue);
+  if(!Number.isFinite(value)||value<0||value>1000000||(agent.commissionType==='percentage'&&value>100))return res.status(400).json({error:'Invalid commission value for the selected commission type.'});
+  agent.commissionValue=value;
+ }
+ await agent.save();
+ res.json({agent:await Agent.findById(agent._id).select('-password')});
 }));
 
 router.get('/me',requireAgent,asyncRoute(async(req,res)=>{
