@@ -56,10 +56,13 @@ router.get('/admin',requireAdmin,asyncRoute(async(req,res)=>{
 }));
 router.patch('/admin/:id',requireAdmin,asyncRoute(async(req,res)=>{
   if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid driver ID.'});
-  const update={};
-  if(req.body.active!==undefined)update.active=Boolean(req.body.active);
-  const driver=await Driver.findByIdAndUpdate(req.params.id,update,{new:true,runValidators:true}).select('-password');
+  const driver=await Driver.findById(req.params.id);
   if(!driver)return res.status(404).json({error:'Driver not found.'});
-  res.json({driver});
+  if(req.body.active!==undefined){
+    if(typeof req.body.active!=='boolean')return res.status(400).json({error:'Active must be a boolean value.'});
+    driver.active=req.body.active;
+  }
+  await driver.save();
+  res.json({driver:await Driver.findById(driver._id).select('-password')});
 }));
 module.exports=router;
