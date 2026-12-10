@@ -394,3 +394,12 @@ test('authentication throttling uses combined, per-email and per-IP buckets', ()
   assert.match(source, /hashBucket\('ip\|'/);
   assert.match(source, /ensureExpiryIndex/);
 });
+
+
+test('production server startup waits for MongoDB readiness before listening', () => {
+  const appSource = require('fs').readFileSync(require.resolve('../app'), 'utf8');
+  const entrySource = require('fs').readFileSync(require.resolve('../bin/www'), 'utf8');
+  assert.match(appSource, /app\.locals\.databaseReady = con\(\)/);
+  assert.match(entrySource, /app\.locals\.databaseReady\.then\(\(\) => \{/);
+  assert.match(entrySource, /server\.listen\(port\)/);
+});
