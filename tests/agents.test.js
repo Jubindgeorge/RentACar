@@ -360,3 +360,12 @@ test('DriveGo uses the maintained Handlebars compiler instead of the vulnerable 
   assert.equal(Object.prototype.hasOwnProperty.call(packageJson.dependencies, 'hbs'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(packageJson.dependencies, 'express-handlebars'), false);
 });
+
+
+test('application adds baseline browser security headers and production HTTPS HSTS', () => {
+  const source = require('fs').readFileSync(require.resolve('../app'), 'utf8');
+  assert.match(source, /X-Content-Type-Options', 'nosniff'/);
+  assert.match(source, /X-Frame-Options', 'DENY'/);
+  assert.match(source, /Referrer-Policy', 'strict-origin-when-cross-origin'/);
+  assert.match(source, /Strict-Transport-Security/);
+});
