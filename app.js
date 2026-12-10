@@ -7,7 +7,7 @@ var MongoSessionStore = require('./middleware/mongoSessionStore');
 var csrfOriginGuard = require('./middleware/csrfOriginGuard');
 var crypto = require('crypto');
 var logger = require('morgan');
-var expressHandlebars = require('express-handlebars');
+var Handlebars = require('handlebars');
 var con = require('./config/config');
 var indexRouter = require('./routes/index');
 var usersRouter = require('./routes/users');
@@ -26,9 +26,22 @@ if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
 app.disable('x-powered-by');
 app.set('views', path.join(__dirname, 'views'));
 var partialsDir = path.join(__dirname, 'views/partials');
-var handlebarsOptions = { extname: '.hbs', defaultLayout: false };
-if (fs.existsSync(partialsDir)) handlebarsOptions.partialsDir = partialsDir;
-app.engine('hbs', expressHandlebars.engine(handlebarsOptions));
+if (fs.existsSync(partialsDir)) {
+  fs.readdirSync(partialsDir).filter(name => name.endsWith('.hbs')).forEach(name => {
+    const partialName = path.basename(name, '.hbs');
+    Handlebars.registerPartial(partialName, fs.readFileSync(path.join(partialsDir, name), 'utf8'));
+  });
+}
+app.engine('hbs', function(filePath, options, callback) {
+  fs.readFile(filePath, 'utf8', function(error, source) {
+    if (error) return callback(error);
+    try {
+      return callback(null, Handlebars.compile(source)(options));
+    } catch (compileError) {
+      return callback(compileError);
+    }
+  });
+});
 app.set('view engine', 'hbs');
 app.use(logger('dev'));
 app.use(express.json({ limit: '100kb' }));
