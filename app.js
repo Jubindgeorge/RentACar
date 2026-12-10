@@ -7,7 +7,7 @@ var MongoSessionStore = require('./middleware/mongoSessionStore');
 var csrfOriginGuard = require('./middleware/csrfOriginGuard');
 var crypto = require('crypto');
 var logger = require('morgan');
-var hbs = require('hbs');
+var expressHandlebars = require('express-handlebars');
 var con = require('./config/config');
 var indexRouter = require('./routes/index');
 var usersRouter = require('./routes/users');
@@ -25,11 +25,11 @@ if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
 }
 app.disable('x-powered-by');
 app.set('views', path.join(__dirname, 'views'));
-app.set('view engine', 'hbs');
 var partialsDir = path.join(__dirname, 'views/partials');
-// Older repository versions may not contain a partials directory.
-// Register it only when it exists so the app can still boot cleanly.
-if (fs.existsSync(partialsDir)) hbs.registerPartials(partialsDir);
+var handlebarsOptions = { extname: '.hbs', defaultLayout: false };
+if (fs.existsSync(partialsDir)) handlebarsOptions.partialsDir = partialsDir;
+app.engine('hbs', expressHandlebars.engine(handlebarsOptions));
+app.set('view engine', 'hbs');
 app.use(logger('dev'));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
