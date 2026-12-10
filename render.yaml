@@ -1,18 +1,20 @@
 services:
   - type: web
-    name: rentacar
+    name: drivego-rentals
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: 20.20.2
       - key: MONGODB_URI
         sync: false
-      - key: ADMIN_API_KEY
+      - key: ADMIN_BOOTSTRAP_TOKEN
         generateValue: true
       - key: SESSION_SECRET
         generateValue: true
