@@ -23,10 +23,31 @@ router.get('/carslist', (req, res) => res.redirect('/fleet'));
 router.get('/About', (req, res) => res.redirect('/users/About'));
 router.get('/admin/setup', async (req, res, next) => { try { const Admin = require('../Models/adminModel'); if (await Admin.exists({})) return res.redirect('/admin/login'); return res.render('admin/setup'); } catch (error) { next(error); } });
 router.get('/admin/login', (req, res) => res.render('admin/login'));
-router.get('/admin/dashboard', (req, res) => req.session && req.session.role === 'admin' && req.session.adminAuthenticated ? res.render('admin/dashboard') : res.redirect('/admin/login'));
+router.get('/admin/dashboard', async (req, res, next) => {
+  if (!req.session || req.session.role !== 'admin' || req.session.adminAuthenticated !== true || !req.session.adminId) return res.redirect('/admin/login');
+  try {
+    const active = await require('../Models/adminModel').exists({ _id: req.session.adminId, active: true });
+    if (!active) return res.redirect('/admin/login');
+    return res.render('admin/dashboard');
+  } catch (error) { return next(error); }
+});
 router.get('/agent/login', (req, res) => res.render('agent/login'));
 router.get('/driver/login', (req, res) => res.render('driver/login'));
-router.get('/driver/dashboard', (req, res) => req.session && req.session.role === 'driver' && req.session.driverId ? res.render('driver/dashboard') : res.redirect('/driver/login'));
-router.get('/agent/dashboard', (req, res) => res.render('agent/dashboard'));
+router.get('/driver/dashboard', async (req, res, next) => {
+  if (!req.session || req.session.role !== 'driver' || !req.session.driverId) return res.redirect('/driver/login');
+  try {
+    const active = await require('../Models/driverModel').exists({ _id: req.session.driverId, active: true });
+    if (!active) return res.redirect('/driver/login');
+    return res.render('driver/dashboard');
+  } catch (error) { return next(error); }
+});
+router.get('/agent/dashboard', async (req, res, next) => {
+  if (!req.session || req.session.role !== 'agent' || !req.session.agentId) return res.redirect('/agent/login');
+  try {
+    const active = await require('../Models/agentModel').exists({ _id: req.session.agentId, active: true });
+    if (!active) return res.redirect('/agent/login');
+    return res.render('agent/dashboard');
+  } catch (error) { return next(error); }
+});
 
 module.exports = router;
