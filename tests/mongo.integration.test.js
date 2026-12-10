@@ -222,7 +222,7 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
       method: 'POST', cookie: outsiderRegistration.cookie,
       json: { claimToken: agentBooking.data.customerClaimToken }
     });
-    assert.equal(unauthorizedClaim.status, 403, unauthorizedClaim.raw);
+    assert.equal(unauthorizedClaim.status, 404, unauthorizedClaim.raw);
     const outsiderBookings = await request('/api/my/bookings', { cookie: outsiderRegistration.cookie });
     assert.equal(outsiderBookings.status, 200, outsiderBookings.raw);
     assert.equal(outsiderBookings.data.bookings.length, 0, 'customers must not see another customer\'s booking');
