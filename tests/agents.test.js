@@ -293,3 +293,37 @@ test('customer account provides a claim-code form for agent-created bookings', (
   assert.match(source, /\/api\/my\/bookings\/claim/);
   assert.match(source, /signed-in email must match/i);
 });
+
+
+test('login rate limiter returns a controlled unavailable response before MongoDB connects', () => {
+  const mongoose = require('mongoose');
+  const rateLimit = require('../middleware/loginRateLimit');
+  const previous = mongoose.connection.readyState;
+  mongoose.connection.readyState = 0;
+  let statusCode = 0;
+  let payload;
+  const response = {
+    status(code) { statusCode = code; return this; },
+    json(body) { payload = body; return this; }
+  };
+  let continued = false;
+  rateLimit({ body: {}, ip: '127.0.0.1' }, response, () => { continued = true; });
+  assert.equal(statusCode, 503);
+  assert.match(payload.error, /temporarily unavailable/);
+  assert.equal(continued, false);
+  mongoose.connection.readyState = previous;
+});
+
+test('agent account updates require real booleans and validate commission against the effective type', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  assert.match(source, /typeof req\.body\.active!=='boolean'/);
+  assert.match(source, /agent\.commissionType==='percentage'&&value>100/);
+  assert.match(source, /await agent\.save\(\)/);
+  assert.equal(Agent.schema.path('commissionValue').options.max, 1000000);
+});
+
+test('driver activation updates reject truthy strings instead of coercing false to true', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/drivers'), 'utf8');
+  assert.match(source, /typeof req\.body\.active!=='boolean'/);
+  assert.match(source, /driver\.active=req\.body\.active/);
+});
