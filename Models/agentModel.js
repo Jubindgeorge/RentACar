@@ -7,7 +7,7 @@ const agentSchema = new mongoose.Schema({
   phone: { type: String, default: '', trim: true, maxlength: 40 },
   password: { type: String, required: true, select: false, minlength: 8 },
   commissionType: { type: String, enum: ['percentage','fixed'], default: 'percentage' },
-  commissionValue: { type: Number, min: 0, default: 5 },
+  commissionValue: { type: Number, min: 0, max: 1000000, default: 5 },
   active: { type: Boolean, default: true }
 }, { timestamps: true });
 agentSchema.pre('save', async function() {

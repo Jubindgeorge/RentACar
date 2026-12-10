@@ -57,15 +57,23 @@ router.get('/admin',requireAdmin,asyncRoute(async(req,res)=>{
 
 router.patch('/admin/:id',requireAdmin,asyncRoute(async(req,res)=>{
  if(!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({error:'Invalid agent ID.'});
- const update={};
- if(req.body.active!==undefined) update.active=Boolean(req.body.active);
- if(req.body.commissionType!==undefined) update.commissionType=req.body.commissionType;
- if(req.body.commissionValue!==undefined) update.commissionValue=Number(req.body.commissionValue);
- if(update.commissionType&&!['percentage','fixed'].includes(update.commissionType)) return res.status(400).json({error:'Invalid commission type.'});
- if(update.commissionValue!==undefined&&(!Number.isFinite(update.commissionValue)||update.commissionValue<0||update.commissionValue>1000000||(update.commissionType==='percentage'&&update.commissionValue>100))) return res.status(400).json({error:'Invalid commission value.'});
- const agent=await Agent.findByIdAndUpdate(req.params.id,update,{new:true,runValidators:true}).select('-password');
+ const agent=await Agent.findById(req.params.id);
  if(!agent)return res.status(404).json({error:'Agent not found.'});
- res.json({agent});
+ if(req.body.active!==undefined) {
+  if(typeof req.body.active!=='boolean')return res.status(400).json({error:'Active must be a boolean value.'});
+  agent.active=req.body.active;
+ }
+ if(req.body.commissionType!==undefined) {
+  if(!['percentage','fixed'].includes(req.body.commissionType))return res.status(400).json({error:'Invalid commission type.'});
+  agent.commissionType=req.body.commissionType;
+ }
+ if(req.body.commissionValue!==undefined) {
+  const value=Number(req.body.commissionValue);
+  if(!Number.isFinite(value)||value<0||value>1000000||(agent.commissionType==='percentage'&&value>100))return res.status(400).json({error:'Invalid commission value for the selected commission type.'});
+  agent.commissionValue=value;
+ }
+ await agent.save();
+ res.json({agent:await Agent.findById(agent._id).select('-password')});
 }));
 
 router.get('/me',requireAgent,asyncRoute(async(req,res)=>{
@@ -132,6 +140,12 @@ router.patch('/admin/commissions/:id/status',requireAdmin,asyncRoute(async(req,r
    const fromStatus=commission.status;
    const allowed=(fromStatus==='pending'&&['approved','reversed'].includes(status))||(fromStatus==='approved'&&['paid','reversed'].includes(status));
    if(!allowed){const error=new Error('Invalid commission transition. Paid commissions cannot be reversed here; record a separate adjustment/refund workflow.');error.code='INVALID_COMMISSION_TRANSITION';throw error;}
+   if(['approved','paid'].includes(status)){
+    const booking=await Booking.findById(commission.booking).session(session);
+    if(!booking||booking.status!=='completed'||booking.paymentStatus!=='paid'||booking.amountPaid+0.001<booking.totalPrice){
+     const error=new Error('Commission cannot be approved or paid until the booking is completed and fully paid.');error.code='COMMISSION_NOT_EARNED';throw error;
+    }
+   }
    commission.status=status;
    if(status==='paid')commission.paidAt=new Date();
    await commission.save({session});
@@ -143,7 +157,7 @@ router.patch('/admin/commissions/:id/status',requireAdmin,asyncRoute(async(req,r
   });
  }catch(error){
   if(error.code==='COMMISSION_NOT_FOUND')return res.status(404).json({error:error.message});
-  if(error.code==='INVALID_COMMISSION_TRANSITION')return res.status(409).json({error:error.message});
+  if(['INVALID_COMMISSION_TRANSITION','COMMISSION_NOT_EARNED'].includes(error.code))return res.status(409).json({error:error.message});
   throw error;
  }finally{await session.endSession();}
  res.json({commission});

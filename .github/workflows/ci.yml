@@ -1,5 +1,6 @@
 name: DriveGo and RentACar checks
 
+
 on:
   push:
     branches: [main, sub, 'feature/**']
@@ -15,7 +16,9 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm install --ignore-scripts
+      - run: npm ci --ignore-scripts
+      - name: Audit production dependencies
+        run: npm audit --audit-level=high
       - name: Run tests
         run: npm test
       - name: Check JavaScript syntax
@@ -78,7 +81,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm install --ignore-scripts
+      - run: npm ci --ignore-scripts
       - name: Start MongoDB replica set
         run: |
           docker run -d --name drivego-mongo -p 27017:27017 mongo:7 mongod --replSet rs0 --bind_ip_all

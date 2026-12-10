@@ -293,3 +293,113 @@ test('customer account provides a claim-code form for agent-created bookings', (
   assert.match(source, /\/api\/my\/bookings\/claim/);
   assert.match(source, /signed-in email must match/i);
 });
+
+
+test('login rate limiter returns a controlled unavailable response before MongoDB connects', () => {
+  const mongoose = require('mongoose');
+  const rateLimit = require('../middleware/loginRateLimit');
+  const previous = mongoose.connection.readyState;
+  mongoose.connection.readyState = 0;
+  let statusCode = 0;
+  let payload;
+  const response = {
+    status(code) { statusCode = code; return this; },
+    json(body) { payload = body; return this; }
+  };
+  let continued = false;
+  rateLimit({ body: {}, ip: '127.0.0.1' }, response, () => { continued = true; });
+  assert.equal(statusCode, 503);
+  assert.match(payload.error, /temporarily unavailable/);
+  assert.equal(continued, false);
+  mongoose.connection.readyState = previous;
+});
+
+test('agent account updates require real booleans and validate commission against the effective type', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  assert.match(source, /typeof req\.body\.active!=='boolean'/);
+  assert.match(source, /agent\.commissionType==='percentage'&&value>100/);
+  assert.match(source, /await agent\.save\(\)/);
+  assert.equal(Agent.schema.path('commissionValue').options.max, 1000000);
+});
+
+test('driver activation updates reject truthy strings instead of coercing false to true', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/drivers'), 'utf8');
+  assert.match(source, /typeof req\.body\.active!=='boolean'/);
+  assert.match(source, /driver\.active=req\.body\.active/);
+});
+
+
+test('application error handling maps duplicate-key conflicts and invalid casts to safe client responses', () => {
+  const source = require('fs').readFileSync(require.resolve('../app'), 'utf8');
+  assert.match(source, /err\.code === 11000 \? 409/);
+  assert.match(source, /A record with these details already exists/);
+  assert.match(source, /err\.name === 'CastError' \? 400/);
+});
+
+
+test('agent commissions cannot be approved or paid before the completed booking is fully paid', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  assert.match(source, /booking\.status!=='completed'/);
+  assert.match(source, /booking\.paymentStatus!=='paid'/);
+  assert.match(source, /booking\.amountPaid\+0\.001<booking\.totalPrice/);
+  assert.match(source, /COMMISSION_NOT_EARNED/);
+});
+
+test('fixed agent commission is capped at the completed booking value', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  assert.match(source, /Math\.min\(agent\.commissionValue, booking\.totalPrice\)/);
+});
+
+
+test('DriveGo uses the maintained Handlebars compiler instead of the vulnerable hbs view engine', () => {
+  const appSource = require('fs').readFileSync(require.resolve('../app'), 'utf8');
+  const packageJson = require('../package.json');
+  assert.match(appSource, /require\('handlebars'\)/);
+  assert.doesNotMatch(appSource, /require\(['"]hbs['"]\)/);
+  assert.equal(packageJson.dependencies.handlebars, '^4.7.8');
+  assert.equal(Object.prototype.hasOwnProperty.call(packageJson.dependencies, 'hbs'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(packageJson.dependencies, 'express-handlebars'), false);
+});
+
+
+test('application adds baseline browser security headers and production HTTPS HSTS', () => {
+  const source = require('fs').readFileSync(require.resolve('../app'), 'utf8');
+  assert.match(source, /X-Content-Type-Options', 'nosniff'/);
+  assert.match(source, /X-Frame-Options', 'DENY'/);
+  assert.match(source, /Referrer-Policy', 'strict-origin-when-cross-origin'/);
+  assert.match(source, /Strict-Transport-Security/);
+});
+
+
+test('commission eligibility failures return a conflict response instead of a server error', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  assert.match(source, /\['INVALID_COMMISSION_TRANSITION','COMMISSION_NOT_EARNED'\]\.includes\(error\.code\)/);
+});
+
+
+test('Mongoose update routes use the current returnDocument option', () => {
+  for (const path of ['../routes/api','../routes/drivers','../services/createBookingWithoutOverlap']) {
+    const source = require('fs').readFileSync(require.resolve(path), 'utf8');
+    assert.doesNotMatch(source, /\bnew\s*:\s*true/);
+  }
+});
+
+
+test('authentication throttling uses combined, per-email and per-IP buckets', () => {
+  const source = require('fs').readFileSync(require.resolve('../middleware/loginRateLimit'), 'utf8');
+  assert.match(source, /MAX_PAIR_ATTEMPTS = 10/);
+  assert.match(source, /MAX_EMAIL_ATTEMPTS = 30/);
+  assert.match(source, /MAX_IP_ATTEMPTS = 50/);
+  assert.match(source, /hashBucket\('email\|'/);
+  assert.match(source, /hashBucket\('ip\|'/);
+  assert.match(source, /ensureExpiryIndex/);
+});
+
+
+test('production server startup waits for MongoDB readiness before listening', () => {
+  const appSource = require('fs').readFileSync(require.resolve('../app'), 'utf8');
+  const entrySource = require('fs').readFileSync(require.resolve('../bin/www'), 'utf8');
+  assert.match(appSource, /app\.locals\.databaseReady = con\(\)/);
+  assert.match(entrySource, /app\.locals\.databaseReady\.then\(\(\) => \{/);
+  assert.match(entrySource, /server\.listen\(port\)/);
+});

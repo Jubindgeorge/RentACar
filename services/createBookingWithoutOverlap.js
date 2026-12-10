@@ -12,7 +12,7 @@ async function createBookingWithoutOverlap(carId, start, end, data) {
       const car = await Car.findOneAndUpdate(
         { _id: carId, available: true },
         { $inc: { bookingVersion: 1 } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
       if (!car) {
         const error = new Error('Vehicle is not available.');

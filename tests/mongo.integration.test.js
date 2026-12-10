@@ -53,3 +53,347 @@ test('replica-set reservation transactions prevent overlapping concurrent bookin
     await mongoose.disconnect();
   }
 });
+
+
+test('HTTP customer, agent, admin and driver workflows complete against a real replica set', {
+  skip: !uri,
+  timeout: 90000
+}, async () => {
+  const crypto = require('crypto');
+  const suffix = new mongoose.Types.ObjectId().toString();
+  const parsedUri = new URL(uri);
+  parsedUri.pathname = '/drivego_http_' + suffix;
+  const isolatedUri = parsedUri.toString();
+  const previousEnv = {
+    MONGODB_URI: process.env.MONGODB_URI,
+    SESSION_SECRET: process.env.SESSION_SECRET,
+    ADMIN_BOOTSTRAP_TOKEN: process.env.ADMIN_BOOTSTRAP_TOKEN,
+    NODE_ENV: process.env.NODE_ENV
+  };
+  process.env.MONGODB_URI = isolatedUri;
+  process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+  process.env.ADMIN_BOOTSTRAP_TOKEN = crypto.randomBytes(32).toString('hex');
+  process.env.NODE_ENV = 'test';
+
+  let server;
+  try {
+    const app = require('../app');
+    await mongoose.connection.asPromise();
+    server = app.listen(0);
+    await new Promise((resolve, reject) => {
+      server.once('listening', resolve);
+      server.once('error', reject);
+    });
+    const base = 'http://127.0.0.1:' + server.address().port;
+
+    async function request(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (options.cookie) headers.cookie = options.cookie;
+      let body;
+      if (options.json !== undefined) {
+        headers['content-type'] = 'application/json';
+        body = JSON.stringify(options.json);
+      } else if (options.form !== undefined) {
+        headers['content-type'] = 'application/x-www-form-urlencoded';
+        body = new URLSearchParams(options.form).toString();
+      }
+      const response = await fetch(base + path, {
+        method: options.method || 'GET',
+        headers,
+        body,
+        redirect: options.redirect || 'manual'
+      });
+      const raw = await response.text();
+      let data = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch (_) {}
+      const setCookie = response.headers.get('set-cookie');
+      return {
+        status: response.status,
+        data,
+        raw,
+        cookie: setCookie ? setCookie.split(';')[0] : options.cookie || null,
+        securityHeaders: {
+          contentTypeOptions: response.headers.get('x-content-type-options'),
+          frameOptions: response.headers.get('x-frame-options'),
+          referrerPolicy: response.headers.get('referrer-policy')
+        }
+      };
+    }
+
+    for (const page of ['/', '/fleet', '/taxi', '/users/login', '/admin/login', '/agent/login', '/driver/login']) {
+      const rendered = await request(page);
+      assert.equal(rendered.status, 200, page + ': ' + rendered.raw.slice(0, 300));
+      assert.match(rendered.raw, /<!doctype html|<!DOCTYPE html/i, page + ' should render a complete HTML document');
+    }
+
+    for (const page of ['/admin/dashboard', '/agent/dashboard', '/driver/dashboard']) {
+      const protectedPage = await request(page);
+      assert.equal(protectedPage.status, 302, page + ' must redirect without an authenticated staff session');
+    }
+
+    const admin = await request('/api/admin/auth/bootstrap', {
+      method: 'POST',
+      json: {
+        bootstrapToken: process.env.ADMIN_BOOTSTRAP_TOKEN,
+        fullName: 'CI Administrator',
+        email: 'admin-' + suffix + '@example.test',
+        password: 'DriveGo-CI-Admin-2026!'
+      }
+    });
+    assert.equal(admin.status, 201, admin.raw);
+    assert.equal(admin.securityHeaders.contentTypeOptions, 'nosniff');
+    assert.equal(admin.securityHeaders.frameOptions, 'DENY');
+    assert.equal(admin.securityHeaders.referrerPolicy, 'strict-origin-when-cross-origin');
+    assert.ok(admin.cookie, 'administrator bootstrap must establish a session');
+    const adminDashboard = await request('/admin/dashboard', { cookie: admin.cookie });
+    assert.equal(adminDashboard.status, 200, adminDashboard.raw.slice(0, 300));
+
+    const car = await request('/api/admin/cars', {
+      method: 'POST',
+      cookie: admin.cookie,
+      json: {
+        name: 'CI Test Sedan ' + suffix,
+        brand: 'DriveGo',
+        model: 'Integration',
+        year: 2025,
+        dailyRate: 100,
+        currency: 'AED',
+        available: true
+      }
+    });
+    assert.equal(car.status, 201, car.raw);
+
+    const agent = await request('/api/agents/admin', {
+      method: 'POST',
+      cookie: admin.cookie,
+      json: {
+        fullName: 'CI Agent',
+        email: 'agent-' + suffix + '@example.test',
+        password: 'DriveGo-Agent-2026!',
+        commissionType: 'percentage',
+        commissionValue: 5
+      }
+    });
+    assert.equal(agent.status, 201, agent.raw);
+
+    const agentLogin = await request('/api/agents/login', {
+      method: 'POST',
+      json: { email: agent.data.agent.email, password: 'DriveGo-Agent-2026!' }
+    });
+    assert.equal(agentLogin.status, 200, agentLogin.raw);
+    assert.ok(agentLogin.cookie);
+    const agentAdminAccess = await request('/api/admin/cars', { cookie: agentLogin.cookie });
+    assert.equal(agentAdminAccess.status, 401, agentAdminAccess.raw);
+    const agentDashboard = await request('/agent/dashboard', { cookie: agentLogin.cookie });
+    assert.equal(agentDashboard.status, 200, agentDashboard.raw.slice(0, 300));
+
+    const pickupAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    const dropoffAt = new Date(pickupAt.getTime() + 24 * 60 * 60 * 1000);
+    const customerEmail = 'customer-' + suffix + '@example.test';
+    const agentBooking = await request('/api/agents/bookings', {
+      method: 'POST',
+      cookie: agentLogin.cookie,
+      json: {
+        carId: car.data.car._id,
+        customerName: 'CI Customer',
+        customerEmail,
+        customerPhone: '0500000000',
+        pickupLocation: 'CI pickup',
+        dropoffLocation: 'CI return',
+        pickupAt: pickupAt.toISOString(),
+        dropoffAt: dropoffAt.toISOString(),
+        plan: 'daily'
+      }
+    });
+    assert.equal(agentBooking.status, 201, agentBooking.raw);
+    assert.match(agentBooking.data.customerClaimToken, /^[a-f0-9]{64}$/i);
+
+    const outsiderEmail = 'outsider-' + suffix + '@example.test';
+    const outsiderRegistration = await request('/users/register', {
+      method: 'POST',
+      form: {
+        fullname: 'CI Outsider',
+        email: outsiderEmail,
+        password: 'DriveGo-Outsider-2026!'
+      }
+    });
+    assert.equal(outsiderRegistration.status, 302, outsiderRegistration.raw);
+    const unauthorizedClaim = await request('/api/my/bookings/claim', {
+      method: 'POST', cookie: outsiderRegistration.cookie,
+      json: { claimToken: agentBooking.data.customerClaimToken }
+    });
+    assert.equal(unauthorizedClaim.status, 404, unauthorizedClaim.raw);
+    const outsiderBookings = await request('/api/my/bookings', { cookie: outsiderRegistration.cookie });
+    assert.equal(outsiderBookings.status, 200, outsiderBookings.raw);
+    assert.equal(outsiderBookings.data.bookings.length, 0, 'customers must not see another customer\'s booking');
+
+    const customerRegistration = await request('/users/register', {
+      method: 'POST',
+      form: {
+        fullname: 'CI Customer',
+        email: customerEmail,
+        password: 'DriveGo-Customer-2026!'
+      }
+    });
+    assert.equal(customerRegistration.status, 302, customerRegistration.raw);
+    assert.ok(customerRegistration.cookie, 'customer registration must establish a session');
+    const customerAdminAccess = await request('/api/admin/cars', { cookie: customerRegistration.cookie });
+    assert.equal(customerAdminAccess.status, 401, customerAdminAccess.raw);
+
+    const claim = await request('/api/my/bookings/claim', {
+      method: 'POST',
+      cookie: customerRegistration.cookie,
+      json: { claimToken: agentBooking.data.customerClaimToken }
+    });
+    assert.equal(claim.status, 200, claim.raw);
+    const reusedClaim = await request('/api/my/bookings/claim', {
+      method: 'POST', cookie: customerRegistration.cookie,
+      json: { claimToken: agentBooking.data.customerClaimToken }
+    });
+    assert.equal(reusedClaim.status, 404, reusedClaim.raw);
+    const customerBookings = await request('/api/my/bookings', { cookie: customerRegistration.cookie });
+    assert.equal(customerBookings.status, 200, customerBookings.raw);
+    assert.equal(customerBookings.data.bookings.length, 1);
+    assert.equal(String(customerBookings.data.bookings[0]._id), String(agentBooking.data.booking._id));
+
+    const bookingId = agentBooking.data.booking._id;
+    for (const status of ['confirmed', 'active', 'completed']) {
+      const update = await request('/api/admin/bookings/' + bookingId + '/status', {
+        method: 'PATCH',
+        cookie: admin.cookie,
+        json: { status }
+      });
+      assert.equal(update.status, 200, update.raw);
+    }
+    const commission = await require('../Models/commissionModel').findOne({ booking: bookingId }).lean();
+    assert.ok(commission, 'completed agent booking must create a commission record');
+
+    const prematureApproval = await request('/api/agents/admin/commissions/' + commission._id + '/status', {
+      method: 'PATCH',
+      cookie: admin.cookie,
+      json: { status: 'approved' }
+    });
+    assert.equal(prematureApproval.status, 409, prematureApproval.raw);
+
+    const payment = await request('/api/admin/bookings/' + bookingId + '/payments', {
+      method: 'POST',
+      cookie: admin.cookie,
+      json: { amount: 100, method: 'cash', reference: 'CI-FULL-PAYMENT' }
+    });
+    assert.equal(payment.status, 201, payment.raw);
+
+    const approval = await request('/api/agents/admin/commissions/' + commission._id + '/status', {
+      method: 'PATCH',
+      cookie: admin.cookie,
+      json: { status: 'approved', note: 'CI full-payment check' }
+    });
+    assert.equal(approval.status, 200, approval.raw);
+    const payout = await request('/api/agents/admin/commissions/' + commission._id + '/status', {
+      method: 'PATCH',
+      cookie: admin.cookie,
+      json: { status: 'paid', note: 'CI payout check' }
+    });
+    assert.equal(payout.status, 200, payout.raw);
+
+    const agentRecord = await require('../Models/agentModel').findOne({ email: agent.data.agent.email }).lean();
+    const deactivateAgent = await request('/api/agents/admin/' + agentRecord._id, {
+      method: 'PATCH', cookie: admin.cookie, json: { active: false }
+    });
+    assert.equal(deactivateAgent.status, 200, deactivateAgent.raw);
+    const staleAgentApi = await request('/api/agents/me', { cookie: agentLogin.cookie });
+    assert.equal(staleAgentApi.status, 403, staleAgentApi.raw);
+    const inactiveAgentPage = await request('/agent/dashboard', { cookie: agentLogin.cookie });
+    assert.equal(inactiveAgentPage.status, 302, inactiveAgentPage.raw);
+
+    const driverEmail = 'driver-' + suffix + '@example.test';
+    const driver = await request('/api/drivers/admin', {
+      method: 'POST',
+      cookie: admin.cookie,
+      json: {
+        fullName: 'CI Driver',
+        email: driverEmail,
+        phone: '0500000001',
+        password: 'DriveGo-Driver-2026!'
+      }
+    });
+    assert.equal(driver.status, 201, driver.raw);
+    const driverRecord = await require('../Models/driverModel').findOne({ email: driverEmail }).lean();
+    assert.ok(driverRecord);
+
+    const taxi = await request('/api/taxi-rides', {
+      method: 'POST',
+      cookie: customerRegistration.cookie,
+      json: {
+        customerName: 'CI Customer',
+        customerEmail,
+        customerPhone: '0500000000',
+        pickupAddress: 'CI taxi pickup',
+        dropoffAddress: 'CI taxi dropoff',
+        scheduledAt: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
+        passengers: 2,
+        vehicleType: 'standard'
+      }
+    });
+    assert.equal(taxi.status, 201, taxi.raw);
+
+    const driverLogin = await request('/api/drivers/login', {
+      method: 'POST',
+      json: { email: driver.data.driver.email, password: 'DriveGo-Driver-2026!' }
+    });
+    assert.equal(driverLogin.status, 200, driverLogin.raw);
+    assert.ok(driverLogin.cookie);
+    const driverAdminAccess = await request('/api/admin/taxi-rides', { cookie: driverLogin.cookie });
+    assert.equal(driverAdminAccess.status, 401, driverAdminAccess.raw);
+    const driverDashboard = await request('/driver/dashboard', { cookie: driverLogin.cookie });
+    assert.equal(driverDashboard.status, 200, driverDashboard.raw.slice(0, 300));
+
+    const dispatch = await request('/api/admin/taxi-rides/' + taxi.data.ride._id, {
+      method: 'PATCH',
+      cookie: admin.cookie,
+      json: { driverId: driverRecord._id }
+    });
+    assert.equal(dispatch.status, 200, dispatch.raw);
+
+    for (const status of ['on_trip', 'completed']) {
+      const tripUpdate = await request('/api/drivers/rides/' + taxi.data.ride._id + '/status', {
+        method: 'PATCH',
+        cookie: driverLogin.cookie,
+        json: { status }
+      });
+      assert.equal(tripUpdate.status, 200, tripUpdate.raw);
+    }
+
+    const driverWorkspace = await request('/api/drivers/me', { cookie: driverLogin.cookie });
+    assert.equal(driverWorkspace.status, 200, driverWorkspace.raw);
+    assert.equal(driverWorkspace.data.rides[0].status, 'completed');
+    const customerTaxiHistory = await request('/api/my/taxi-rides', { cookie: customerRegistration.cookie });
+    assert.equal(customerTaxiHistory.status, 200, customerTaxiHistory.raw);
+    assert.equal(customerTaxiHistory.data.rides.length, 1);
+
+    const deactivateDriver = await request('/api/drivers/admin/' + driverRecord._id, {
+      method: 'PATCH', cookie: admin.cookie, json: { active: false }
+    });
+    assert.equal(deactivateDriver.status, 200, deactivateDriver.raw);
+    const staleDriverApi = await request('/api/drivers/me', { cookie: driverLogin.cookie });
+    assert.equal(staleDriverApi.status, 403, staleDriverApi.raw);
+    const inactiveDriverPage = await request('/driver/dashboard', { cookie: driverLogin.cookie });
+    assert.equal(inactiveDriverPage.status, 302, inactiveDriverPage.raw);
+
+    const adminEmail = 'admin-' + suffix + '@example.test';
+    await require('../Models/adminModel').updateOne({ email: adminEmail }, { $set: { active: false } });
+    const staleAdminApi = await request('/api/admin/cars', { cookie: admin.cookie });
+    assert.equal(staleAdminApi.status, 403, staleAdminApi.raw);
+    const inactiveAdminPage = await request('/admin/dashboard', { cookie: admin.cookie });
+    assert.equal(inactiveAdminPage.status, 302, inactiveAdminPage.raw);
+  } finally {
+    if (server) await new Promise(resolve => server.close(resolve));
+    if (mongoose.connection.readyState === 1) {
+      await mongoose.connection.dropDatabase();
+      await mongoose.disconnect();
+    }
+    Object.entries(previousEnv).forEach(([key, value]) => {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    });
+  }
+});

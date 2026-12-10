@@ -7,7 +7,7 @@ var MongoSessionStore = require('./middleware/mongoSessionStore');
 var csrfOriginGuard = require('./middleware/csrfOriginGuard');
 var crypto = require('crypto');
 var logger = require('morgan');
-var hbs = require('hbs');
+var Handlebars = require('handlebars');
 var con = require('./config/config');
 var indexRouter = require('./routes/index');
 var usersRouter = require('./routes/users');
@@ -24,12 +24,35 @@ if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
   throw new Error('SESSION_SECRET must be configured in production.');
 }
 app.disable('x-powered-by');
+app.use(function securityHeaders(req, res, next) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=()');
+  if (process.env.NODE_ENV === 'production' && req.secure) {
+    res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  }
+  next();
+});
 app.set('views', path.join(__dirname, 'views'));
-app.set('view engine', 'hbs');
 var partialsDir = path.join(__dirname, 'views/partials');
-// Older repository versions may not contain a partials directory.
-// Register it only when it exists so the app can still boot cleanly.
-if (fs.existsSync(partialsDir)) hbs.registerPartials(partialsDir);
+if (fs.existsSync(partialsDir)) {
+  fs.readdirSync(partialsDir).filter(name => name.endsWith('.hbs')).forEach(name => {
+    const partialName = path.basename(name, '.hbs');
+    Handlebars.registerPartial(partialName, fs.readFileSync(path.join(partialsDir, name), 'utf8'));
+  });
+}
+app.engine('hbs', function(filePath, options, callback) {
+  fs.readFile(filePath, 'utf8', function(error, source) {
+    if (error) return callback(error);
+    try {
+      return callback(null, Handlebars.compile(source)(options));
+    } catch (compileError) {
+      return callback(compileError);
+    }
+  });
+});
+app.set('view engine', 'hbs');
 app.use(logger('dev'));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
@@ -45,8 +68,10 @@ app.use(session({
 app.use(csrfOriginGuard);
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Start the database connection; the health endpoint reports readiness accurately.
-con().catch(error => {
+// Expose database readiness so the production entrypoint does not accept traffic
+// before sessions and transactional booking operations can reach MongoDB.
+app.locals.databaseReady = con();
+app.locals.databaseReady.catch(error => {
   console.error('MongoDB startup failed:', error.message);
 });
 
@@ -64,15 +89,15 @@ app.use(function(req, res, next) {
 });
 
 app.use(function(err, req, res, next) {
-  const status = err.status || (err.name === 'ValidationError' ? 400 : 500);
+  const status = err.status || (err.name === 'ValidationError' || err.name === 'CastError' ? 400 : err.code === 11000 ? 409 : 500);
   if (req.path.startsWith('/api/')) {
     if (status >= 500) console.error('API request failed:', err.message);
     return res.status(status).json({
-      error: status >= 500 ? 'A server error occurred. Check the server logs.' : err.message,
+      error: err.code === 11000 ? 'A record with these details already exists.' : status >= 500 ? 'A server error occurred. Check the server logs.' : err.message,
       ...(err.name === 'ValidationError' ? { details: Object.values(err.errors).map(item => item.message) } : {})
     });
   }
-  res.locals.message = status >= 500 ? 'Something went wrong.' : err.message;
+  res.locals.message = status >= 500 ? 'Something went wrong.' : err.code === 11000 ? 'A record with these details already exists.' : err.message;
   res.locals.error = req.app.get('env') === 'development' ? err : {};
   res.status(status).render('error');
 });
