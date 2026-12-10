@@ -208,6 +208,25 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     assert.equal(agentBooking.status, 201, agentBooking.raw);
     assert.match(agentBooking.data.customerClaimToken, /^[a-f0-9]{64}$/i);
 
+    const outsiderEmail = 'outsider-' + suffix + '@example.test';
+    const outsiderRegistration = await request('/users/register', {
+      method: 'POST',
+      form: {
+        fullname: 'CI Outsider',
+        email: outsiderEmail,
+        password: 'DriveGo-Outsider-2026!'
+      }
+    });
+    assert.equal(outsiderRegistration.status, 302, outsiderRegistration.raw);
+    const unauthorizedClaim = await request('/api/my/bookings/claim', {
+      method: 'POST', cookie: outsiderRegistration.cookie,
+      json: { claimToken: agentBooking.data.customerClaimToken }
+    });
+    assert.equal(unauthorizedClaim.status, 403, unauthorizedClaim.raw);
+    const outsiderBookings = await request('/api/my/bookings', { cookie: outsiderRegistration.cookie });
+    assert.equal(outsiderBookings.status, 200, outsiderBookings.raw);
+    assert.equal(outsiderBookings.data.bookings.length, 0, 'customers must not see another customer\'s booking');
+
     const customerRegistration = await request('/users/register', {
       method: 'POST',
       form: {
