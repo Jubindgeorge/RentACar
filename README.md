@@ -1,61 +1,64 @@
-# RentACar
+# DriveGo Rentals
 
-Express + Handlebars car-rental application using MongoDB Atlas / Mongoose.
+DriveGo Rentals is an Express + MongoDB rental and taxi platform with customer, rental-agent, driver and administrator portals. The current branch contains the core booking, payment-ledger, commission and taxi workflows; see the release-readiness document for features that still need real provider credentials or owner decisions.
 
-## Run locally / in Codespaces
+## Requirements
 
-1. Install Node.js 20+.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env` and set real values privately.
-4. In MongoDB Atlas, create a database user restricted to `readWrite` on the `RentACar` database. Allow the app's outbound IP in Network Access.
-5. Set:
-   - `MONGODB_URI`: the Atlas SRV URI for the app database, including the real username/password.
-   - `ADMIN_API_KEY`: a long random secret (32+ characters).
-   - `SESSION_SECRET`: a separate long random secret used to sign customer session cookies.
-   - `PORT=3000`
-6. Run `npm start`.
-7. Visit `/health`? The API health endpoint is `/api/health`; browse the app at `/`, fleet at `/fleet`, admin UI at `/admin/dashboard`.
+- Node.js **20.19 or newer**.
+- MongoDB replica set or Atlas cluster with transaction support.
+- A private session secret and one-time administrator bootstrap token.
 
-Never commit `.env`, service credentials, database passwords, or admin keys.
+## Local setup
 
-## API overview
+1. Copy `.env.example` to `.env`.
+2. Set `MONGODB_URI` to a transaction-capable MongoDB connection string.
+3. Set `SESSION_SECRET` to a unique random value (32+ characters).
+4. Set `ADMIN_BOOTSTRAP_TOKEN` to a separate random one-time value.
+5. Install and start:
 
-Public:
-- `GET /api/health`
-- `GET /api/cars`
-- `GET /api/cars/:id`
-- `POST /api/bookings` (requires a signed-in customer session)
+```sh
+npm ci
+npm start
+```
 
-Admin routes require `x-admin-key: <ADMIN_API_KEY>`:
-- `GET /api/admin/cars`
-- `POST /api/admin/cars`
-- `PATCH /api/admin/cars/:id`
-- `DELETE /api/admin/cars/:id` (soft-disable; preserves history)
-- `GET /api/admin/bookings`
-- `PATCH /api/admin/bookings/:id/status`
-- `GET /api/admin/location-sharing`
+Open `http://localhost:3000`. Visit `/admin/setup` once to create the first administrator. After setup, remove `ADMIN_BOOTSTRAP_TOKEN` from the running environment. The setup endpoint refuses to create a second administrator.
 
-Booking response returns a one-time `locationAccessToken`. The customer must send it in `x-booking-token` to enable/disable sharing or post coordinates. Location is off by default. The current API token is a booking-specific bearer credential; it is not a substitute for a full customer account/session system.
+## Portals
 
-## Deploy to Render
+- Customer: `/login`, `/fleet`, `/taxi`, `/account`.
+- Rental agent: `/agent/login`, `/agent/dashboard`.
+- Driver: `/driver/login`, `/driver/dashboard`.
+- Administrator: `/admin/login`, `/admin/dashboard`.
 
-This repository includes a Render Blueprint at `render.yaml`. To deploy:
+## Core API areas
 
-1. Sign in to Render and choose **New → Blueprint**.
-2. Connect the `Jubindgeorge/RentACar` GitHub repository and select this repository's branch after the deployment PR is merged to `main`.
-3. Review the service created from `render.yaml`. Render will generate `ADMIN_API_KEY` and `SESSION_SECRET`; keep both private.
-4. Add `MONGODB_URI` in the Render service environment. Use the Atlas connection string for the intended database, and verify the database user has only the required database permissions.
-5. In MongoDB Atlas Network Access, allow Render's outbound traffic using the method supported by your Atlas/Render plans. Avoid leaving `0.0.0.0/0` open as a permanent shortcut.
-6. Deploy and wait for Render's health check at `/api/health` to pass. If it fails, inspect Render logs for the sanitized connection guidance; never paste secrets into issue comments or chat.
+- Public: `GET /api/health`, `GET /api/cars`, `GET /api/rental-plans`, `POST /api/taxi-rides`.
+- Customer: registration/sign-in under `/users`; booking, claim, payment history and taxi history under `/api/my`.
+- Agent: `/api/agents/login`, `/api/agents/me`, `/api/agents/bookings`; administration under `/api/agents/admin`.
+- Driver: `/api/drivers/login`, `/api/drivers/me`, assigned-trip status updates under `/api/drivers/rides`.
+- Administrator: session-based endpoints under `/api/admin`; first-admin bootstrap at `POST /api/admin/auth/bootstrap`.
 
-The free Render service may sleep when idle and is not a suitable guarantee for production uptime. Confirm the current plan's filesystem, outbound networking, and service limits before relying on it.
+Administrator and staff APIs use server-side role sessions, not a shared browser API key. Agent-created bookings receive a one-time claim code; the customer must sign in with the matching email to claim the booking.
 
-## Important deployment notes
+## Verification
 
-- Keep the admin key only in server environment variables and the trusted admin browser tab. Rotate it immediately if exposed.
-- Do not use a broad Atlas network rule permanently. If Codespaces outbound IP changes, update Atlas Network Access deliberately.
-- This repository's older login/register UI still needs a complete secure account/session implementation before it should be used for real customer authentication. The booking API currently accepts customer details directly and does not prove account ownership.
-- Customer registration and login hash passwords with bcrypt; legacy plaintext passwords are upgraded only after successful login. Rotate any credentials previously committed or exposed.
-- The current session store is Express's in-memory development store. Configure a durable production session store before deploying to multiple instances or relying on sessions across restarts.
-- Booking forms require a signed-in session. The booking API still needs production-grade rate limiting, email verification, and further abuse protection.
-- Run the GitHub Actions syntax check and test health, booking conflicts, admin authorization, and consent revocation in a configured environment before production use.
+GitHub Actions runs:
+
+- `npm ci` to verify the committed lockfile.
+- `npm audit --audit-level=high`.
+- Unit/source regression tests and JavaScript syntax checks.
+- MongoDB replica-set integration tests, including transactional booking conflict handling and HTTP workflows across customer, agent, admin and driver portals.
+
+## Current limitations before a real launch
+
+- Payments are recorded in a ledger after funds are received/verified elsewhere. There is **no live card/payment gateway**, provider webhook, or automatic bank/card refund integration.
+- Email and WhatsApp delivery are not connected to production providers.
+- Customer document storage/verification, digital rental agreements/signatures, vehicle pickup/return inspections, maintenance/insurance workflows, multi-branch operations and Arabic/RTL QA remain unfinished.
+- The HTTP integration suite is not a substitute for full cross-browser visual/accessibility testing or an independent security review.
+- UAE VAT, rental terms, deposits, cancellation/refund policies, privacy notices and operating procedures require owner/accountant/legal approval.
+
+## Render deployment
+
+A Render Blueprint is provided in `render.yaml`. Before creating a production service, set `MONGODB_URI`, verify the database network/access policy, and confirm the selected Render plan supports the required uptime and networking. Keep the service on a reviewed, approved branch. Do not merge or deploy this draft PR without owner approval.
+
+Never commit `.env`, database credentials, payment secrets, bootstrap tokens or customer documents.
