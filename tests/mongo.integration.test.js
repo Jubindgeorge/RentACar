@@ -295,6 +295,16 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     });
     assert.equal(payout.status, 200, payout.raw);
 
+    const agentRecord = await require('../Models/agentModel').findOne({ email: agent.data.agent.email }).lean();
+    const deactivateAgent = await request('/api/agents/admin/' + agentRecord._id, {
+      method: 'PATCH', cookie: admin.cookie, json: { active: false }
+    });
+    assert.equal(deactivateAgent.status, 200, deactivateAgent.raw);
+    const staleAgentApi = await request('/api/agents/me', { cookie: agentLogin.cookie });
+    assert.equal(staleAgentApi.status, 403, staleAgentApi.raw);
+    const inactiveAgentPage = await request('/agent/dashboard', { cookie: agentLogin.cookie });
+    assert.equal(inactiveAgentPage.status, 302, inactiveAgentPage.raw);
+
     const driverEmail = 'driver-' + suffix + '@example.test';
     const driver = await request('/api/drivers/admin', {
       method: 'POST',
@@ -359,6 +369,22 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     const customerTaxiHistory = await request('/api/my/taxi-rides', { cookie: customerRegistration.cookie });
     assert.equal(customerTaxiHistory.status, 200, customerTaxiHistory.raw);
     assert.equal(customerTaxiHistory.data.rides.length, 1);
+
+    const deactivateDriver = await request('/api/drivers/admin/' + driverRecord._id, {
+      method: 'PATCH', cookie: admin.cookie, json: { active: false }
+    });
+    assert.equal(deactivateDriver.status, 200, deactivateDriver.raw);
+    const staleDriverApi = await request('/api/drivers/me', { cookie: driverLogin.cookie });
+    assert.equal(staleDriverApi.status, 403, staleDriverApi.raw);
+    const inactiveDriverPage = await request('/driver/dashboard', { cookie: driverLogin.cookie });
+    assert.equal(inactiveDriverPage.status, 302, inactiveDriverPage.raw);
+
+    const adminEmail = 'admin-' + suffix + '@example.test';
+    await require('../Models/adminModel').updateOne({ email: adminEmail }, { $set: { active: false } });
+    const staleAdminApi = await request('/api/admin/cars', { cookie: admin.cookie });
+    assert.equal(staleAdminApi.status, 403, staleAdminApi.raw);
+    const inactiveAdminPage = await request('/admin/dashboard', { cookie: admin.cookie });
+    assert.equal(inactiveAdminPage.status, 302, inactiveAdminPage.raw);
   } finally {
     if (server) await new Promise(resolve => server.close(resolve));
     if (mongoose.connection.readyState === 1) {
