@@ -68,8 +68,10 @@ app.use(session({
 app.use(csrfOriginGuard);
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Start the database connection; the health endpoint reports readiness accurately.
-con().catch(error => {
+// Expose database readiness so the production entrypoint does not accept traffic
+// before sessions and transactional booking operations can reach MongoDB.
+app.locals.databaseReady = con();
+app.locals.databaseReady.catch(error => {
   console.error('MongoDB startup failed:', error.message);
 });
 
