@@ -105,14 +105,14 @@ router.patch('/admin/cars/:id', requireAdmin, asyncRoute(async (req, res) => {
   const allowed = ['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','imageUrl','description','pickupLocation','available'];
   const update = {};
   allowed.forEach(key => { if (req.body[key] !== undefined) update[key] = req.body[key]; });
-  const car = await Car.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+  const car = await Car.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after', runValidators: true });
   if (!car) return res.status(404).json({ error: 'Car not found.' });
   res.json({ message: 'Car updated.', car });
 }));
 
 router.delete('/admin/cars/:id', requireAdmin, asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid car ID.' });
-  const car = await Car.findByIdAndUpdate(req.params.id, { available: false }, { new: true });
+  const car = await Car.findByIdAndUpdate(req.params.id, { available: false }, { returnDocument: 'after' });
   if (!car) return res.status(404).json({ error: 'Car not found.' });
   res.json({ message: 'Car marked unavailable; booking history is preserved.', car });
 }));
@@ -171,7 +171,7 @@ router.post('/my/bookings/claim', asyncRoute(async (req, res) => {
   const booking = await Booking.findOneAndUpdate(
     { customerClaimTokenHash: tokenHash, customerUser: null, customerEmail: customer.email.toLowerCase() },
     { $set: { customerUser: customer._id, customerClaimedAt: new Date() }, $unset: { customerClaimTokenHash: 1 } },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).populate('car', 'name brand model imageUrl');
   if (!booking) return res.status(404).json({ error: 'Booking claim code is invalid, already used, or does not belong to this account email.' });
   res.json({ message: 'Booking linked to your customer account.', booking });
@@ -496,7 +496,7 @@ router.put('/admin/rental-plans/:code', requireAdmin, asyncRoute(async (req, res
   if (!label || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365 || !Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return res.status(400).json({ error: 'Provide a plan name, duration (1–365 days), and discount (0–100%).' });
   const plan = await require('../Models/rentalPlanModel').findOneAndUpdate(
     { code }, { code, label, durationDays, discountPercent, active: req.body.active !== false },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true }
   );
   res.json({ plan });
 }));
@@ -571,7 +571,7 @@ router.patch('/admin/taxi-rides/:id', requireAdmin, asyncRoute(async (req, res) 
     if (!Number.isFinite(fare) || fare < 0) return res.status(400).json({ error: 'Taxi fare must be zero or greater.' });
     update.quotedFare = Math.round(fare * 100) / 100;
   }
-  const updatedRide = await TaxiRide.findOneAndUpdate({ _id: req.params.id, status: ride.status }, update, { new: true, runValidators: true });
+  const updatedRide = await TaxiRide.findOneAndUpdate({ _id: req.params.id, status: ride.status }, update, { returnDocument: 'after', runValidators: true });
   if (!updatedRide) return res.status(409).json({ error: 'Taxi request changed while you were editing it. Refresh and try again.' });
   res.json({ ride: updatedRide });
 }));
