@@ -20,6 +20,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm install --ignore-scripts
+      - name: Apply non-breaking dependency security updates
+        run: npm audit fix --ignore-scripts
       - name: Commit regenerated dependency lockfile
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/drivego-hardening'
         run: |
