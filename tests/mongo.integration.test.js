@@ -120,6 +120,12 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
       };
     }
 
+    for (const page of ['/', '/fleet', '/taxi', '/users/login', '/admin/login', '/agent/login', '/driver/login']) {
+      const rendered = await request(page);
+      assert.equal(rendered.status, 200, page + ': ' + rendered.raw.slice(0, 300));
+      assert.match(rendered.raw, /<!doctype html|<!DOCTYPE html/i, page + ' should render a complete HTML document');
+    }
+
     const admin = await request('/api/admin/auth/bootstrap', {
       method: 'POST',
       json: {
