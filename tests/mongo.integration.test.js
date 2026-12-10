@@ -169,6 +169,8 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     });
     assert.equal(agentLogin.status, 200, agentLogin.raw);
     assert.ok(agentLogin.cookie);
+    const agentAdminAccess = await request('/api/admin/cars', { cookie: agentLogin.cookie });
+    assert.equal(agentAdminAccess.status, 401, agentAdminAccess.raw);
 
     const pickupAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
     const dropoffAt = new Date(pickupAt.getTime() + 24 * 60 * 60 * 1000);
@@ -201,6 +203,8 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     });
     assert.equal(customerRegistration.status, 302, customerRegistration.raw);
     assert.ok(customerRegistration.cookie, 'customer registration must establish a session');
+    const customerAdminAccess = await request('/api/admin/cars', { cookie: customerRegistration.cookie });
+    assert.equal(customerAdminAccess.status, 401, customerAdminAccess.raw);
 
     const claim = await request('/api/my/bookings/claim', {
       method: 'POST',
@@ -208,6 +212,11 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
       json: { claimToken: agentBooking.data.customerClaimToken }
     });
     assert.equal(claim.status, 200, claim.raw);
+    const reusedClaim = await request('/api/my/bookings/claim', {
+      method: 'POST', cookie: customerRegistration.cookie,
+      json: { claimToken: agentBooking.data.customerClaimToken }
+    });
+    assert.equal(reusedClaim.status, 404, reusedClaim.raw);
     const customerBookings = await request('/api/my/bookings', { cookie: customerRegistration.cookie });
     assert.equal(customerBookings.status, 200, customerBookings.raw);
     assert.equal(customerBookings.data.bookings.length, 1);
@@ -289,6 +298,8 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     });
     assert.equal(driverLogin.status, 200, driverLogin.raw);
     assert.ok(driverLogin.cookie);
+    const driverAdminAccess = await request('/api/admin/taxi-rides', { cookie: driverLogin.cookie });
+    assert.equal(driverAdminAccess.status, 401, driverAdminAccess.raw);
 
     const dispatch = await request('/api/admin/taxi-rides/' + taxi.data.ride._id, {
       method: 'PATCH',
