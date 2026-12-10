@@ -140,6 +140,12 @@ router.patch('/admin/commissions/:id/status',requireAdmin,asyncRoute(async(req,r
    const fromStatus=commission.status;
    const allowed=(fromStatus==='pending'&&['approved','reversed'].includes(status))||(fromStatus==='approved'&&['paid','reversed'].includes(status));
    if(!allowed){const error=new Error('Invalid commission transition. Paid commissions cannot be reversed here; record a separate adjustment/refund workflow.');error.code='INVALID_COMMISSION_TRANSITION';throw error;}
+   if(['approved','paid'].includes(status)){
+    const booking=await Booking.findById(commission.booking).session(session);
+    if(!booking||booking.status!=='completed'||booking.paymentStatus!=='paid'||booking.amountPaid+0.001<booking.totalPrice){
+     const error=new Error('Commission cannot be approved or paid until the booking is completed and fully paid.');error.code='COMMISSION_NOT_EARNED';throw error;
+    }
+   }
    commission.status=status;
    if(status==='paid')commission.paidAt=new Date();
    await commission.save({session});
