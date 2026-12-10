@@ -64,15 +64,15 @@ app.use(function(req, res, next) {
 });
 
 app.use(function(err, req, res, next) {
-  const status = err.status || (err.name === 'ValidationError' ? 400 : 500);
+  const status = err.status || (err.name === 'ValidationError' || err.name === 'CastError' ? 400 : err.code === 11000 ? 409 : 500);
   if (req.path.startsWith('/api/')) {
     if (status >= 500) console.error('API request failed:', err.message);
     return res.status(status).json({
-      error: status >= 500 ? 'A server error occurred. Check the server logs.' : err.message,
+      error: err.code === 11000 ? 'A record with these details already exists.' : status >= 500 ? 'A server error occurred. Check the server logs.' : err.message,
       ...(err.name === 'ValidationError' ? { details: Object.values(err.errors).map(item => item.message) } : {})
     });
   }
-  res.locals.message = status >= 500 ? 'Something went wrong.' : err.message;
+  res.locals.message = status >= 500 ? 'Something went wrong.' : err.code === 11000 ? 'A record with these details already exists.' : err.message;
   res.locals.error = req.app.get('env') === 'development' ? err : {};
   res.status(status).render('error');
 });
