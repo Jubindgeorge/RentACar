@@ -364,7 +364,7 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
           if (agent) {
             const amount = agent.commissionType === 'percentage'
               ? Math.round(booking.totalPrice * agent.commissionValue) / 100
-              : agent.commissionValue;
+              : Math.min(agent.commissionValue, booking.totalPrice);
             const created = await Commission.create([{
               booking: booking._id, agent: agent._id, agentIdSnapshot: booking.agentIdSnapshot || agent.agentId,
               basisAmount: booking.totalPrice, currency: booking.currency,
