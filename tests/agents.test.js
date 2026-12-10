@@ -369,3 +369,9 @@ test('application adds baseline browser security headers and production HTTPS HS
   assert.match(source, /Referrer-Policy', 'strict-origin-when-cross-origin'/);
   assert.match(source, /Strict-Transport-Security/);
 });
+
+
+test('commission eligibility failures return a conflict response instead of a server error', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  assert.match(source, /\['INVALID_COMMISSION_TRANSITION','COMMISSION_NOT_EARNED'\]\.includes\(error\.code\)/);
+});
