@@ -16,6 +16,12 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm install --ignore-scripts
+      - name: Preserve generated lockfile for clean-install verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
       - name: Run tests
         run: npm test
       - name: Check JavaScript syntax
