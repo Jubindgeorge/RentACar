@@ -327,3 +327,11 @@ test('driver activation updates reject truthy strings instead of coercing false 
   assert.match(source, /typeof req\.body\.active!=='boolean'/);
   assert.match(source, /driver\.active=req\.body\.active/);
 });
+
+
+test('application error handling maps duplicate-key conflicts and invalid casts to safe client responses', () => {
+  const source = require('fs').readFileSync(require.resolve('../app'), 'utf8');
+  assert.match(source, /err\.code === 11000 \? 409/);
+  assert.match(source, /A record with these details already exists/);
+  assert.match(source, /err\.name === 'CastError' \? 400/);
+});
