@@ -35,7 +35,7 @@ router.patch('/rides/:id/status',requireDriver,asyncRoute(async(req,res)=>{
   const updatedRide=await TaxiRide.findOneAndUpdate(
     {_id:req.params.id,driver:req.session.driverId,status:req.body.status==='on_trip'?'driver_assigned':'on_trip'},
     {$set:{status:req.body.status}},
-    {new:true,runValidators:true}
+    {returnDocument: 'after',runValidators:true}
   );
   if(!updatedRide){
     const assignedRide=await TaxiRide.findOne({_id:req.params.id,driver:req.session.driverId}).select('status').lean();
