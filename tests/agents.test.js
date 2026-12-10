@@ -351,11 +351,12 @@ test('fixed agent commission is capped at the completed booking value', () => {
 });
 
 
-test('DriveGo uses the maintained Express Handlebars engine instead of the vulnerable hbs package', () => {
+test('DriveGo uses the maintained Handlebars compiler instead of the vulnerable hbs view engine', () => {
   const appSource = require('fs').readFileSync(require.resolve('../app'), 'utf8');
   const packageJson = require('../package.json');
-  assert.match(appSource, /express-handlebars/);
+  assert.match(appSource, /require\('handlebars'\)/);
   assert.doesNotMatch(appSource, /require\(['"]hbs['"]\)/);
-  assert.equal(packageJson.dependencies['express-handlebars'], '^7.1.3');
+  assert.equal(packageJson.dependencies.handlebars, '^4.7.8');
   assert.equal(Object.prototype.hasOwnProperty.call(packageJson.dependencies, 'hbs'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(packageJson.dependencies, 'express-handlebars'), false);
 });
