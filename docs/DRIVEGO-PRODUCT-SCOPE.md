@@ -73,10 +73,10 @@ A multi-branch car-rental and taxi operation with four coordinated portals: cust
 
 ### Phase 0 — reliability and security (first)
 - [x] MongoDB replica-set integration test in CI for transactional reservation concurrency.
-- [ ] Customer/agent/admin/driver authorization boundary tests.
+- [x] Customer/agent/admin/driver HTTP authorization boundary tests.
 - [ ] Verify ownership on every customer and agent read/write route.
-- [ ] Validate all inputs, rate limits, session rotation, CSRF/origin controls and security headers.
-- [ ] Dependency vulnerability triage and lockfile-based reproducible builds.
+- [ ] Complete endpoint-by-endpoint input and ownership audit (baseline rate limiting, session rotation, origin checks and browser security headers are implemented).
+- [x] Dependency vulnerability triage and lockfile-based reproducible builds (clean npm ci and high-severity audit gate).
 - [ ] Backups, restore drill, structured logs and health/readiness checks.
 
 ### Phase 1 — rental operations
@@ -116,7 +116,7 @@ A multi-branch car-rental and taxi operation with four coordinated portals: cust
 - [ ] Promote only from a reviewed, green, mergeable PR; deploy after explicit owner approval.
 
 ## Current implementation baseline
-The existing feature branch contains the initial customer, agent, driver, admin, rental plan, booking, payment, commission and taxi foundations. GitHub Actions run #125 passed unit/smoke tests, JavaScript checks, and a MongoDB 7 replica-set concurrency integration test using the transactional reservation helper. That does not establish production readiness. Production Atlas configuration, full browser E2E, provider payment tests and a security review remain unverified.
+The feature branch now contains customer registration/sign-in with bcrypt and MongoDB-backed sessions; admin bootstrap and active-account checks; agent and driver portals; one-time customer claim for agent-created bookings; transactional reservation conflict protection; booking status transitions; payment/refund ledger tracking; commission eligibility and payout controls; taxi requests and driver dispatch; baseline browser security headers; and a lockfile-based Node 20.20+ build. GitHub Actions runs npm ci, a high-severity dependency audit, unit/source tests, JavaScript checks, and MongoDB 7 replica-set tests. The HTTP integration suite exercises the customer → agent booking → customer claim → admin completion/payment → commission approval/payout → taxi dispatch → driver trip-completion flow. This is not production readiness: full browser/accessibility QA, independent security review, backup/restore testing, endpoint-by-endpoint authorization review, real payment/email/WhatsApp providers, document storage and business/legal approvals remain unverified.
 
 ## Non-negotiable business rules
 1. All booking availability checks are server-side and atomic across customer and agent channels.
