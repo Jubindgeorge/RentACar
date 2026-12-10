@@ -375,3 +375,11 @@ test('commission eligibility failures return a conflict response instead of a se
   const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
   assert.match(source, /\['INVALID_COMMISSION_TRANSITION','COMMISSION_NOT_EARNED'\]\.includes\(error\.code\)/);
 });
+
+
+test('Mongoose update routes use the current returnDocument option', () => {
+  for (const path of ['../routes/api','../routes/drivers','../services/createBookingWithoutOverlap']) {
+    const source = require('fs').readFileSync(require.resolve(path), 'utf8');
+    assert.doesNotMatch(source, /\bnew\s*:\s*true/);
+  }
+});
