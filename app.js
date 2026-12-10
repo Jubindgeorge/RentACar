@@ -3,6 +3,8 @@ var path = require('path');
 var fs = require('fs');
 var cookieParser = require('cookie-parser');
 var session = require('express-session');
+var MongoSessionStore = require('./middleware/mongoSessionStore');
+var csrfOriginGuard = require('./middleware/csrfOriginGuard');
 var crypto = require('crypto');
 var logger = require('morgan');
 var hbs = require('hbs');
@@ -10,8 +12,11 @@ var con = require('./config/config');
 var indexRouter = require('./routes/index');
 var usersRouter = require('./routes/users');
 var apiRouter = require('./routes/api');
+var agentsRouter = require('./routes/agents');
+var driversRouter = require('./routes/drivers');
 
 var app = express();
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
 // A random fallback is convenient locally, but it invalidates sessions on restart.
 // Production must provide a stable secret through the hosting environment.
@@ -31,11 +36,13 @@ app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(cookieParser());
 app.use(session({
   name: 'rentacar.sid',
+  store: new MongoSessionStore({ collectionName: 'sessions' }),
   secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', secure: 'auto', maxAge: 7 * 24 * 60 * 60 * 1000 }
 }));
+app.use(csrfOriginGuard);
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Start the database connection; the health endpoint reports readiness accurately.
@@ -44,6 +51,8 @@ con().catch(error => {
 });
 
 app.use('/api', apiRouter);
+app.use('/api/agents', agentsRouter);
+app.use('/api/drivers', driversRouter);
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
 

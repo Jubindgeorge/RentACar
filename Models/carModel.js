@@ -15,6 +15,7 @@ const carSchema = new mongoose.Schema({
   description: { type: String, default: '', maxlength: 2000 },
   pickupLocation: { type: String, default: 'Abu Dhabi' },
   available: { type: Boolean, default: true },
+  bookingVersion: { type: Number, default: 0, min: 0 },
   createdAt: { type: Date, default: Date.now }
 }, { timestamps: true });
 
