@@ -335,3 +335,17 @@ test('application error handling maps duplicate-key conflicts and invalid casts 
   assert.match(source, /A record with these details already exists/);
   assert.match(source, /err\.name === 'CastError' \? 400/);
 });
+
+
+test('agent commissions cannot be approved or paid before the completed booking is fully paid', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  assert.match(source, /booking\.status!=='completed'/);
+  assert.match(source, /booking\.paymentStatus!=='paid'/);
+  assert.match(source, /booking\.amountPaid\+0\.001<booking\.totalPrice/);
+  assert.match(source, /COMMISSION_NOT_EARNED/);
+});
+
+test('fixed agent commission is capped at the completed booking value', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
+  assert.match(source, /Math\.min\(agent\.commissionValue, booking\.totalPrice\)/);
+});
