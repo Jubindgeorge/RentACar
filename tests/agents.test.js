@@ -349,3 +349,13 @@ test('fixed agent commission is capped at the completed booking value', () => {
   const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
   assert.match(source, /Math\.min\(agent\.commissionValue, booking\.totalPrice\)/);
 });
+
+
+test('DriveGo uses the maintained Express Handlebars engine instead of the vulnerable hbs package', () => {
+  const appSource = require('fs').readFileSync(require.resolve('../app'), 'utf8');
+  const packageJson = require('../package.json');
+  assert.match(appSource, /express-handlebars/);
+  assert.doesNotMatch(appSource, /require\(['"]hbs['"]\)/);
+  assert.equal(packageJson.dependencies['express-handlebars'], '^7.1.3');
+  assert.equal(Object.prototype.hasOwnProperty.call(packageJson.dependencies, 'hbs'), false);
+});
