@@ -1,29 +1,38 @@
 # DriveGo local setup
 
 ## Requirements
-- Node.js 20+
-- MongoDB Atlas or another MongoDB replica-set deployment with transaction support
-- A private, random session secret and one-time administrator bootstrap token
+
+- Node.js 20.19+ and npm 10+.
+- MongoDB Atlas or another MongoDB replica-set deployment with transaction support.
+- A private session secret and a separate one-time administrator bootstrap token.
 
 ## Configure
-1. Copy .env.example to .env locally, or configure the same variables as private environment secrets in your host.
-2. Set MONGODB_URI to the database URI for a replica-set/transaction-capable MongoDB deployment.
-3. Set SESSION_SECRET to a random secret (at least 32 characters).
-4. Set ADMIN_BOOTSTRAP_TOKEN to a separate random one-time secret.
-5. Do not commit .env, database credentials, payment secrets or bootstrap tokens.
 
-## Run locally
-    npm install
-    npm start
+1. Copy `.env.example` to `.env`.
+2. Set `MONGODB_URI` to a database URI for a replica-set/transaction-capable MongoDB deployment.
+3. Set `SESSION_SECRET` to a unique random secret of at least 32 characters.
+4. Set `ADMIN_BOOTSTRAP_TOKEN` to a separate random secret.
+5. Keep `.env`, database credentials, payment secrets and bootstrap tokens out of Git.
 
-Open /admin/setup once and create the first administrator using the configured bootstrap token. After the first admin exists, the setup page redirects to /admin/login and the API refuses further bootstrap attempts. Remove ADMIN_BOOTSTRAP_TOKEN from the running environment after initial setup.
+## Run
 
-The administrator can create rental agents and taxi drivers in the admin dashboard. Agent accounts sign in at /agent/login; driver accounts sign in at /driver/login. Customers register/sign in through the customer login page, browse /fleet, request a taxi at /taxi, and view their account at /account.
+```sh
+npm ci
+npm start
+```
+
+Open `http://localhost:3000`. The API readiness endpoint is `/api/health`.
+
+Open `/admin/setup` once and create the first administrator using the configured bootstrap token. After the first admin exists, the setup page redirects to `/admin/login` and the API refuses additional bootstrap attempts. Remove `ADMIN_BOOTSTRAP_TOKEN` from the running environment after setup.
+
+Administrators can create rental agents and drivers. Agent accounts sign in at `/agent/login`; drivers sign in at `/driver/login`. Customers register/sign in through `/users/login`, browse `/fleet`, request a taxi at `/taxi`, and view their account at `/account`.
 
 ## Operational notes
-- Vehicle reservation creation uses MongoDB transactions. Standalone MongoDB without replica-set transaction support is not suitable for production bookings.
-- The payment ledger records receipts/refunds for reconciliation; it does not connect to a live card processor or execute bank transfers.
-- Taxi fares and driver assignments are entered by operations staff. Live GPS dispatch, shift scheduling and driver location tracking are not implemented.
-- Customer-entered booking identity is tied to the authenticated customer account. Agent-entered bookings remain unclaimed until a customer identity-verification/claim workflow is implemented.
-- Use HTTPS in production. Configure a durable MongoDB backup/restore plan, monitoring, email/SMS delivery, payment provider, legal terms, privacy policy, and domain before accepting real customers.
-- Keep the feature branch and draft PR unmerged until the full integration, browser, security and operational acceptance tests are complete.
+
+- Reservation creation uses MongoDB transactions. Standalone MongoDB without replica-set transaction support is not suitable for booking operations.
+- Agent-created bookings use a one-time claim code. The customer must register/sign in using the matching booking email before claiming.
+- Customer passwords are bcrypt-hashed. Authentication rotates the session ID; sessions are stored in MongoDB with expiry.
+- Admin, agent and driver APIs enforce server-side role and active-account checks.
+- The payment ledger records receipts/refunds for reconciliation. It does not connect to a card processor or execute refunds with a bank/payment provider.
+- Taxi requests and dispatch are operational workflows; there is no live GPS tracking, shift scheduling or external dispatch integration.
+- Use HTTPS in production. Configure backups and restore drills, monitoring, email/WhatsApp delivery, a payment provider, domain, legal terms and privacy policy before accepting real customers.
