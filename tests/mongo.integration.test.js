@@ -244,17 +244,20 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     });
     assert.equal(payout.status, 200, payout.raw);
 
+    const driverEmail = 'driver-' + suffix + '@example.test';
     const driver = await request('/api/drivers/admin', {
       method: 'POST',
       cookie: admin.cookie,
       json: {
         fullName: 'CI Driver',
-        email: 'driver-' + suffix + '@example.test',
+        email: driverEmail,
         phone: '0500000001',
         password: 'DriveGo-Driver-2026!'
       }
     });
     assert.equal(driver.status, 201, driver.raw);
+    const driverRecord = await require('../Models/driverModel').findOne({ email: driverEmail }).lean();
+    assert.ok(driverRecord);
 
     const taxi = await request('/api/taxi-rides', {
       method: 'POST',
@@ -282,7 +285,7 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     const dispatch = await request('/api/admin/taxi-rides/' + taxi.data.ride._id, {
       method: 'PATCH',
       cookie: admin.cookie,
-      json: { driverId: driver.data.driver._id }
+      json: { driverId: driverRecord._id }
     });
     assert.equal(dispatch.status, 200, dispatch.raw);
 
