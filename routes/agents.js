@@ -157,7 +157,7 @@ router.patch('/admin/commissions/:id/status',requireAdmin,asyncRoute(async(req,r
   });
  }catch(error){
   if(error.code==='COMMISSION_NOT_FOUND')return res.status(404).json({error:error.message});
-  if(error.code==='INVALID_COMMISSION_TRANSITION')return res.status(409).json({error:error.message});
+  if(['INVALID_COMMISSION_TRANSITION','COMMISSION_NOT_EARNED'].includes(error.code))return res.status(409).json({error:error.message});
   throw error;
  }finally{await session.endSession();}
  res.json({commission});
