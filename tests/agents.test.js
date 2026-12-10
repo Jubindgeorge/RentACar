@@ -383,3 +383,14 @@ test('Mongoose update routes use the current returnDocument option', () => {
     assert.doesNotMatch(source, /\bnew\s*:\s*true/);
   }
 });
+
+
+test('authentication throttling uses combined, per-email and per-IP buckets', () => {
+  const source = require('fs').readFileSync(require.resolve('../middleware/loginRateLimit'), 'utf8');
+  assert.match(source, /MAX_PAIR_ATTEMPTS = 10/);
+  assert.match(source, /MAX_EMAIL_ATTEMPTS = 30/);
+  assert.match(source, /MAX_IP_ATTEMPTS = 50/);
+  assert.match(source, /hashBucket\('email\|'/);
+  assert.match(source, /hashBucket\('ip\|'/);
+  assert.match(source, /ensureExpiryIndex/);
+});
