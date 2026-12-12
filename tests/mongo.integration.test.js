@@ -405,6 +405,12 @@ test('Mongo session store reconnects after the database connection drops', {
 }, async () => {
   const suffix = new mongoose.Types.ObjectId().toString();
   const collectionName = 'ci_sessions_' + suffix;
+  const previousUri = process.env.MONGODB_URI;
+  process.env.MONGODB_URI = uri;
+  // The HTTP workflow test above loads config with an isolated database URI.
+  // Reload it here so reconnect after disconnect targets this test's database.
+  delete require.cache[require.resolve('../config/config')];
+  delete require.cache[require.resolve('../middleware/mongoSessionStore')];
   const MongoSessionStore = require('../middleware/mongoSessionStore');
   const store = new MongoSessionStore({ collectionName });
 
@@ -427,5 +433,6 @@ test('Mongo session store reconnects after the database connection drops', {
       await mongoose.connection.db.collection(collectionName).drop().catch(() => {});
     }
     await mongoose.disconnect();
+    process.env.MONGODB_URI = previousUri;
   }
 });
