@@ -187,7 +187,7 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     assert.equal(firstImageResponse.headers.get('content-type'), 'image/png');
     assert.deepEqual(Buffer.from(await firstImageResponse.arrayBuffer()), pngBytes);
 
-    const replacementBytes = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
+    const replacementBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
     const replacedCar = await request('/api/admin/cars/' + car.data.car._id, {
       method: 'PATCH',
       cookie: admin.cookie,
