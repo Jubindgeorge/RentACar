@@ -14,6 +14,17 @@ const PERMISSIONS = [
 ];
 
 router.get('/roles', requireAdmin, asyncRoute(async (req,res) => {
+  if (!(await StaffRole.exists({}))) {
+    const defaults = [
+      {name:'Manager',key:'manager',description:'Bookings, customers and operational reports.',permissions:['dashboard.view','cars.view','bookings.view','bookings.manage','customers.view','payments.view','reports.view','taxi.view']},
+      {name:'Booking Staff',key:'booking-staff',description:'Create and manage customer bookings.',permissions:['dashboard.view','cars.view','bookings.view','bookings.manage','customers.view']},
+      {name:'Fleet Manager',key:'fleet-manager',description:'Manage vehicles and fleet availability.',permissions:['dashboard.view','cars.view','cars.create','cars.edit','cars.delete','bookings.view']},
+      {name:'Accountant',key:'accountant',description:'View payments and manage payment records.',permissions:['dashboard.view','bookings.view','payments.view','payments.manage','reports.view']},
+      {name:'Agent Manager',key:'agent-manager',description:'Manage agent operations and commissions.',permissions:['dashboard.view','agents.view','agents.manage','bookings.view','reports.view']},
+      {name:'Driver Manager',key:'driver-manager',description:'Manage drivers, assignments and taxi operations.',permissions:['dashboard.view','drivers.view','drivers.manage','taxi.view','taxi.manage']}
+    ];
+    await StaffRole.insertMany(defaults.map(r=>({...r,isSystem:true})));
+  }
   const roles = await StaffRole.find().sort({ isSystem: -1, name: 1 }).lean();
   res.json({ roles, permissions: PERMISSIONS });
 }));
@@ -21,7 +32,7 @@ router.post('/roles', requireAdmin, asyncRoute(async (req,res) => {
   const name = String(req.body.name || '').trim();
   const key = String(req.body.key || name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')).trim();
   const description = String(req.body.description || '').trim();
-  const permissions = Array.isArray(req.body.permissions) ? [...new Set(req.body.permissions.filter(p=>PERMISSIONS.includes(p)))] : [];
+  const permissions = Array.isArray(req.body.permissions) ? [...new Set(['dashboard.view', ...req.body.permissions.filter(p=>PERMISSIONS.includes(p))])] : ['dashboard.view'];
   if (name.length < 2 || !/^[a-z0-9_-]{2,60}$/.test(key)) return res.status(400).json({error:'Enter a valid role name and role key.'});
   const role = await StaffRole.create({name,key,description,permissions});
   res.status(201).json({message:'Custom role created.',role});
@@ -30,12 +41,12 @@ router.patch('/roles/:id', requireAdmin, asyncRoute(async (req,res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({error:'Invalid role ID.'});
   const role = await StaffRole.findById(req.params.id);
   if (!role) return res.status(404).json({error:'Role not found.'});
-  if (role.isSystem) return res.status(403).json({error:'System roles cannot be edited.'});
+  
   if (req.body.name !== undefined) role.name = String(req.body.name).trim();
   if (req.body.description !== undefined) role.description = String(req.body.description).trim();
   if (req.body.permissions !== undefined) {
     if (!Array.isArray(req.body.permissions)) return res.status(400).json({error:'Permissions must be a list.'});
-    role.permissions = [...new Set(req.body.permissions.filter(p=>PERMISSIONS.includes(p)))];
+    role.permissions = [...new Set(['dashboard.view', ...req.body.permissions.filter(p=>PERMISSIONS.includes(p))])];
   }
   await role.save();
   res.json({message:'Role updated.',role});
