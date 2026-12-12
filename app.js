@@ -58,6 +58,23 @@ app.use(logger('dev'));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(cookieParser());
+
+// Start connecting as the app instance is initialized. The request gate below
+// also awaits/retries this connection before any Mongo-backed session operation.
+app.locals.databaseReady = con();
+app.locals.databaseReady.catch(error => {
+  console.error('MongoDB startup failed:', error.message);
+});
+
+app.use(async function ensureDatabaseReady(req, res, next) {
+  try {
+    await con();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.use(session({
   name: 'rentacar.sid',
   store: new MongoSessionStore({ collectionName: 'sessions' }),
@@ -68,13 +85,6 @@ app.use(session({
 }));
 app.use(csrfOriginGuard);
 app.use(express.static(path.join(__dirname, 'public')));
-
-// Expose database readiness so the production entrypoint does not accept traffic
-// before sessions and transactional booking operations can reach MongoDB.
-app.locals.databaseReady = con();
-app.locals.databaseReady.catch(error => {
-  console.error('MongoDB startup failed:', error.message);
-});
 
 app.use('/api', apiRouter);
 app.use('/api/agents', agentsRouter);
