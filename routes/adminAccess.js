@@ -72,7 +72,7 @@ router.get('/staff', requireAdmin, asyncRoute(async (req,res) => {
 }));
 router.post('/staff', requireAdmin, asyncRoute(async (req,res) => {
   const fullName=String(req.body.fullName||'').trim(), email=String(req.body.email||'').trim().toLowerCase(), password=String(req.body.password||'');
-  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<12) return res.status(400).json({error:'Enter a name, valid email and password of at least 12 characters.'});
+  if (!fullName || !email || email.length>254 || /\s/.test(email) || password.length<12) return res.status(400).json({error:'Enter a name, username (email format is optional) and password of at least 12 characters.'});
   if (!mongoose.isValidObjectId(req.body.roleId)) return res.status(400).json({error:'Select a valid staff role.'});
   const role=await StaffRole.findOne({_id:req.body.roleId,active:true});
   if (!role) return res.status(400).json({error:'Selected role is unavailable.'});
