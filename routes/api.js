@@ -28,7 +28,7 @@ router.post('/admin/auth/bootstrap', loginRateLimit, asyncRoute(async (req, res)
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12) return res.status(400).json({ error: 'Enter a valid name/email and a password of at least 12 characters.' });
-  const admin = await Admin.create({ fullName, email, password });
+  const admin = await Admin.create({ fullName, email, password, superAdmin: true });
   await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
   req.session.role = 'admin';
   req.session.adminId = admin._id.toString();
