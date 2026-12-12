@@ -42,3 +42,6 @@ async function requireAdmin(req, res, next) {
     return next(error);
   }
 };
+
+requireAdmin.requiredPermission = requiredPermission;
+module.exports = requireAdmin;
