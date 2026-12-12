@@ -43,7 +43,7 @@ async function saveVehicleImage(dataUrl) {
   const id = new ObjectId();
   await new Promise((resolve, reject) => {
     const stream = bucket.openUploadStreamWithId(id, 'vehicle-' + Date.now(), {
-      contentType: match[1], metadata: { purpose: 'vehicle-image' }
+      metadata: { purpose: 'vehicle-image', contentType: match[1] }
     });
     stream.on('error', reject); stream.on('finish', resolve); stream.end(buffer);
   });
@@ -127,7 +127,7 @@ router.get('/car-images/:id', asyncRoute(async (req, res) => {
   const bucket = imageBucket();
   const files = await bucket.find({ _id: new mongoose.Types.ObjectId(req.params.id), 'metadata.purpose': 'vehicle-image' }).limit(1).toArray();
   if (!files.length) return res.status(404).end();
-  res.set('Content-Type', files[0].contentType || 'application/octet-stream');
+  res.set('Content-Type', (files[0].metadata && files[0].metadata.contentType) || 'application/octet-stream');
   res.set('Cache-Control', 'public, max-age=31536000, immutable');
   res.set('X-Content-Type-Options', 'nosniff');
   bucket.openDownloadStream(files[0]._id).on('error', () => { if (!res.headersSent) res.status(404).end(); else res.destroy(); }).pipe(res);
