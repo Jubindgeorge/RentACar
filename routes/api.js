@@ -8,6 +8,55 @@ const createBookingWithoutOverlap = require('../services/createBookingWithoutOve
 const loginRateLimit = require('../middleware/loginRateLimit');
 
 const router = express.Router();
+
+const { GridFSBucket, ObjectId } = require('mongodb');
+const VEHICLE_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+function imageBucket() {
+  if (!mongoose.connection.db) throw new Error('Database is not ready for image storage.');
+  return new GridFSBucket(mongoose.connection.db, { bucketName: 'vehicleImages' });
+}
+async function saveVehicleImage(dataUrl) {
+  if (!dataUrl) return '';
+  if (typeof dataUrl !== 'string' || dataUrl.length > Math.ceil(VEHICLE_IMAGE_MAX_BYTES * 4 / 3) + 200) {
+    const error = new Error('Vehicle image must be 4 MB or smaller.'); error.status = 413; throw error;
+  }
+  const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/);
+  if (!match) { const error = new Error('Choose a JPG, PNG or WebP image.'); error.status = 400; throw error; }
+  const buffer = Buffer.from(match[2], 'base64');
+  if (!buffer.length || buffer.length > VEHICLE_IMAGE_MAX_BYTES) {
+    const error = new Error('Vehicle image must be 4 MB or smaller.'); error.status = 413; throw error;
+  }
+  // Do not trust the browser-supplied MIME type; verify the actual file signature.
+  const detectedType = buffer.length >= 12 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    ? 'image/jpeg'
+    : buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      ? 'image/png'
+      : buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
+        ? 'image/webp'
+        : null;
+  if (detectedType !== match[1]) {
+    const error = new Error('The selected file is not a valid JPG, PNG or WebP image.');
+    error.status = 400;
+    throw error;
+  }
+  const bucket = imageBucket();
+  const id = new ObjectId();
+  await new Promise((resolve, reject) => {
+    const stream = bucket.openUploadStreamWithId(id, 'vehicle-' + Date.now(), {
+      metadata: { purpose: 'vehicle-image', contentType: match[1] }
+    });
+    stream.on('error', reject); stream.on('finish', resolve); stream.end(buffer);
+  });
+  return '/api/car-images/' + id.toString();
+}
+async function deleteVehicleImage(imageUrl) {
+  const match = String(imageUrl || '').match(/^\/api\/car-images\/([a-f0-9]{24})$/i);
+  if (!match) return;
+  try { await imageBucket().delete(new ObjectId(match[1])); } catch (error) {
+    if (error.code !== 26) throw error;
+  }
+}
+
 function hasBookingAccess(booking, req) {
   const supplied = req.get('x-booking-token') || '';
   if (!booking.locationAccessTokenHash || !supplied) return false;
@@ -73,6 +122,17 @@ router.get('/health', (req, res) => {
   });
 });
 
+router.get('/car-images/:id', asyncRoute(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).end();
+  const bucket = imageBucket();
+  const files = await bucket.find({ _id: new mongoose.Types.ObjectId(req.params.id), 'metadata.purpose': 'vehicle-image' }).limit(1).toArray();
+  if (!files.length) return res.status(404).end();
+  res.set('Content-Type', (files[0].metadata && files[0].metadata.contentType) || 'application/octet-stream');
+  res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  res.set('X-Content-Type-Options', 'nosniff');
+  bucket.openDownloadStream(files[0]._id).on('error', () => { if (!res.headersSent) res.status(404).end(); else res.destroy(); }).pipe(res);
+}));
+
 router.get('/cars', asyncRoute(async (req, res) => {
   const filter = { available: true };
   if (req.query.category) filter.category = String(req.query.category).slice(0, 80);
@@ -93,20 +153,56 @@ router.get('/admin/cars', requireAdmin, asyncRoute(async (req, res) => {
 }));
 
 router.post('/admin/cars', requireAdmin, asyncRoute(async (req, res) => {
-  const allowed = ['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','imageUrl','description','pickupLocation','available'];
+  const allowed = ['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','description','pickupLocation','available'];
   const data = {};
   allowed.forEach(key => { if (req.body[key] !== undefined) data[key] = req.body[key]; });
-  const car = await Car.create(data);
+  let uploadedImageUrl = '';
+  if (req.body.imageDataUrl) {
+    uploadedImageUrl = await saveVehicleImage(req.body.imageDataUrl);
+    data.imageUrl = uploadedImageUrl;
+  }
+  let car;
+  try {
+    car = await Car.create(data);
+  } catch (error) {
+    if (uploadedImageUrl) await deleteVehicleImage(uploadedImageUrl).catch(cleanupError => {
+      console.error('Unable to clean up an unused vehicle image:', cleanupError.message);
+    });
+    throw error;
+  }
   res.status(201).json({ message: 'Car created.', car });
 }));
 
 router.patch('/admin/cars/:id', requireAdmin, asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid car ID.' });
-  const allowed = ['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','imageUrl','description','pickupLocation','available'];
-  const update = {};
-  allowed.forEach(key => { if (req.body[key] !== undefined) update[key] = req.body[key]; });
-  const car = await Car.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after', runValidators: true });
+  const car = await Car.findById(req.params.id);
   if (!car) return res.status(404).json({ error: 'Car not found.' });
+  const allowed = ['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','description','pickupLocation','available'];
+  allowed.forEach(key => { if (req.body[key] !== undefined) car[key] = req.body[key]; });
+  if (req.body.imageDataUrl && req.body.removeImage === true) {
+    return res.status(400).json({ error: 'Choose either a new vehicle photo or remove the current photo, not both.' });
+  }
+  const oldImage = car.imageUrl;
+  let replacementImageUrl = '';
+  if (req.body.imageDataUrl) {
+    replacementImageUrl = await saveVehicleImage(req.body.imageDataUrl);
+    car.imageUrl = replacementImageUrl;
+  } else if (req.body.removeImage === true) {
+    car.imageUrl = '';
+  }
+  try {
+    await car.save();
+  } catch (error) {
+    if (replacementImageUrl) await deleteVehicleImage(replacementImageUrl).catch(cleanupError => {
+      console.error('Unable to clean up a failed vehicle image replacement:', cleanupError.message);
+    });
+    throw error;
+  }
+  if (replacementImageUrl || req.body.removeImage === true) {
+    await deleteVehicleImage(oldImage).catch(cleanupError => {
+      console.error('Unable to delete the previous vehicle image:', cleanupError.message);
+    });
+  }
   res.json({ message: 'Car updated.', car });
 }));
 

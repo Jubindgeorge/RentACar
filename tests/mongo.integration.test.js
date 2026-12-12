@@ -148,6 +148,23 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     const adminDashboard = await request('/admin/dashboard', { cookie: admin.cookie });
     assert.equal(adminDashboard.status, 200, adminDashboard.raw.slice(0, 300));
 
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const invalidImage = await request('/api/admin/cars', {
+      method: 'POST',
+      cookie: admin.cookie,
+      json: {
+        name: 'CI Invalid Image ' + suffix,
+        brand: 'DriveGo',
+        model: 'Integration',
+        year: 2025,
+        dailyRate: 100,
+        currency: 'AED',
+        available: true,
+        imageDataUrl: 'data:image/png;base64,' + Buffer.from('not a PNG file').toString('base64')
+      }
+    });
+    assert.equal(invalidImage.status, 400, invalidImage.raw);
+
     const car = await request('/api/admin/cars', {
       method: 'POST',
       cookie: admin.cookie,
@@ -158,11 +175,36 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
         year: 2025,
         dailyRate: 100,
         currency: 'AED',
-        available: true
+        available: true,
+        imageDataUrl: 'data:image/png;base64,' + pngBytes.toString('base64')
       }
     });
     assert.equal(car.status, 201, car.raw);
+    assert.match(car.data.car.imageUrl, /^\/api\/car-images\/[a-f0-9]{24}$/i);
+    const firstImageUrl = car.data.car.imageUrl;
+    const firstImageResponse = await fetch(base + firstImageUrl, { headers: { cookie: admin.cookie } });
+    assert.equal(firstImageResponse.status, 200);
+    assert.equal(firstImageResponse.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await firstImageResponse.arrayBuffer()), pngBytes);
 
+    const replacementBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    const replacedCar = await request('/api/admin/cars/' + car.data.car._id, {
+      method: 'PATCH',
+      cookie: admin.cookie,
+      json: { imageDataUrl: 'data:image/jpeg;base64,' + replacementBytes.toString('base64') }
+    });
+    assert.equal(replacedCar.status, 200, replacedCar.raw);
+    assert.notEqual(replacedCar.data.car.imageUrl, firstImageUrl);
+    const removedOldImage = await fetch(base + firstImageUrl);
+    assert.equal(removedOldImage.status, 404);
+    const removedPhoto = await request('/api/admin/cars/' + car.data.car._id, {
+      method: 'PATCH',
+      cookie: admin.cookie,
+      json: { removeImage: true }
+    });
+    assert.equal(removedPhoto.status, 200, removedPhoto.raw);
+    assert.equal(removedPhoto.data.car.imageUrl, '');
+    
     const agent = await request('/api/agents/admin', {
       method: 'POST',
       cookie: admin.cookie,
