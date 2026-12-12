@@ -7,6 +7,16 @@ const mongoose = require("mongoose");
 const url = process.env.MONGODB_URI;
 let connectionPromise = null;
 
+// A resolved mongoose.connect() promise only describes the first successful
+// connection. In a warm serverless instance the socket can later disconnect;
+// clear the cached promise so the next request can establish a fresh connection.
+mongoose.connection.on("disconnected", () => {
+  connectionPromise = null;
+});
+mongoose.connection.on("close", () => {
+  connectionPromise = null;
+});
+
 const connectDB = async () => {
   if (!url) {
     throw new Error(
