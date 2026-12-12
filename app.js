@@ -14,6 +14,7 @@ var usersRouter = require('./routes/users');
 var apiRouter = require('./routes/api');
 var agentsRouter = require('./routes/agents');
 var driversRouter = require('./routes/drivers');
+var adminAccessRouter = require('./routes/adminAccess');
 
 var app = express();
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
@@ -78,6 +79,7 @@ app.locals.databaseReady.catch(error => {
 app.use('/api', apiRouter);
 app.use('/api/agents', agentsRouter);
 app.use('/api/drivers', driversRouter);
+app.use('/api/admin/access', adminAccessRouter);
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
 
