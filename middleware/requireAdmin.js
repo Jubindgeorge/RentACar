@@ -31,7 +31,7 @@ async function requireAdmin(req, res, next) {
   try {
     const admin = await Admin.findOne({ _id: req.session.adminId, active: true }).select('_id superAdmin roleId').populate('roleId', 'permissions active').lean();
     if (!admin) return res.status(403).json({ error: 'Administrator account is inactive or no longer available.' });
-    const isOwner = admin.superAdmin === true || !admin.roleId;
+    const isOwner = admin.superAdmin === true || (typeof admin.superAdmin === 'undefined' && !admin.roleId);
     const permission = requiredPermission(req);
     if (!isOwner && (!admin.roleId.active || !admin.roleId.permissions.includes(permission))) {
       return res.status(403).json({ error: 'Your staff role does not allow this action.', requiredPermission: permission });
