@@ -80,10 +80,10 @@ jobs:
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/drivego_ci?replicaSet=rs0&directConnection=true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Start MongoDB replica set
