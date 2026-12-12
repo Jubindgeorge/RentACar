@@ -30,6 +30,7 @@ jobs:
           node --check routes/users.js
           node --check routes/api.js
           node --check middleware/requireAdmin.js
+          node --check tests/rbac.test.js
           node --check routes/adminAccess.js
           node --check Models/staffRoleModel.js
           node --check Models/userModel.js
