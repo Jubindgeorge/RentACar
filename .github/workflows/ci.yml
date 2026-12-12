@@ -11,10 +11,10 @@ jobs:
   syntax:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Audit production dependencies
@@ -30,6 +30,9 @@ jobs:
           node --check routes/users.js
           node --check routes/api.js
           node --check middleware/requireAdmin.js
+          node --check tests/rbac.test.js
+          node --check routes/adminAccess.js
+          node --check Models/staffRoleModel.js
           node --check Models/userModel.js
           node --check Models/carModel.js
           node --check Models/bookingModel.js
@@ -55,7 +58,7 @@ jobs:
           python - <<'PY'
           import re
           from pathlib import Path
-          for source, target in [('views/user/fleet.hbs', '/tmp/fleet-inline.js'), ('views/admin/dashboard.hbs', '/tmp/admin-inline.js'), ('views/agent/login.hbs', '/tmp/agent-login-inline.js'), ('views/agent/dashboard.hbs', '/tmp/agent-dashboard-inline.js'), ('views/admin/login.hbs', '/tmp/admin-login-inline.js'), ('views/admin/setup.hbs', '/tmp/admin-setup-inline.js'), ('views/user/account.hbs', '/tmp/account-inline.js'), ('views/user/taxi.hbs', '/tmp/taxi-inline.js'), ('views/driver/login.hbs', '/tmp/driver-login-inline.js'), ('views/driver/dashboard.hbs', '/tmp/driver-dashboard-inline.js')]:
+          for source, target in [('views/user/fleet.hbs', '/tmp/fleet-inline.js'), ('views/admin/dashboard.hbs', '/tmp/admin-inline.js'), ('views/agent/login.hbs', '/tmp/agent-login-inline.js'), ('views/agent/dashboard.hbs', '/tmp/agent-dashboard-inline.js'), ('views/admin/login.hbs', '/tmp/admin-login-inline.js'), ('views/admin/setup.hbs', '/tmp/admin-setup-inline.js'), ('views/user/account.hbs', '/tmp/account-inline.js'), ('views/user/taxi.hbs', '/tmp/taxi-inline.js'), ('views/driver/login.hbs', '/tmp/driver-login-inline.js'), ('views/driver/dashboard.hbs', '/tmp/driver-dashboard-inline.js'), ('views/admin/roles.hbs', '/tmp/admin-roles-inline.js')]:
               html = Path(source).read_text()
               scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
               Path(target).write_text('\n'.join(scripts))
@@ -70,16 +73,17 @@ jobs:
           node --check /tmp/taxi-inline.js
           node --check /tmp/driver-login-inline.js
           node --check /tmp/driver-dashboard-inline.js
+          node --check /tmp/admin-roles-inline.js
 
   mongo-integration:
     runs-on: ubuntu-latest
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/drivego_ci?replicaSet=rs0&directConnection=true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Start MongoDB replica set

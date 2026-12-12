@@ -40,7 +40,7 @@ A multi-branch car-rental and taxi operation with four coordinated portals: cust
 
 ### Admin portal
 - Multi-branch setup, branch-specific fleet, staff and operating hours.
-- Role-based admin permissions (owner, manager, finance, operations, branch manager).
+- [x] Role-based admin permissions with owner/super-admin, built-in role templates, custom roles, per-module permissions and staff assignment.
 - Fleet records: acquisition cost, registration, insurance, service, maintenance blocks and document expiry alerts.
 - Booking lifecycle: approval, assignment, amendment, extension, cancellation, return and damage handling.
 - Pricing engine: branch/vehicle/category rates, duration tiers, seasonal pricing, mileage limits, late fees, delivery fees, discounts and promo codes.
@@ -116,7 +116,7 @@ A multi-branch car-rental and taxi operation with four coordinated portals: cust
 - [ ] Promote only from a reviewed, green, mergeable PR; deploy after explicit owner approval.
 
 ## Current implementation baseline
-The feature branch now contains customer registration/sign-in with bcrypt and MongoDB-backed sessions; admin bootstrap and active-account checks; agent and driver portals; one-time customer claim for agent-created bookings; transactional reservation conflict protection; booking status transitions; payment/refund ledger tracking; commission eligibility and payout controls; taxi requests and driver dispatch; baseline browser security headers; and a lockfile-based Node 20.20+ build. GitHub Actions runs npm ci, a high-severity dependency audit, unit/source tests, JavaScript checks, and MongoDB 7 replica-set tests. The HTTP integration suite exercises the customer → agent booking → customer claim → admin completion/payment → commission approval/payout → taxi dispatch → driver trip-completion flow. This is not production readiness: full browser/accessibility QA, independent security review, backup/restore testing, endpoint-by-endpoint authorization review, real payment/email/WhatsApp providers, document storage and business/legal approvals remain unverified.
+The feature branch now contains customer registration/sign-in with bcrypt and MongoDB-backed sessions; custom staff roles with server-enforced module permissions, staff account creation and role assignment;  admin bootstrap and active-account checks; agent and driver portals; one-time customer claim for agent-created bookings; transactional reservation conflict protection; booking status transitions; payment/refund ledger tracking; commission eligibility and payout controls; taxi requests and driver dispatch; baseline browser security headers; and a lockfile-based Node 20.20+ build. GitHub Actions runs npm ci, a high-severity dependency audit, unit/source tests, JavaScript checks, and MongoDB 7 replica-set tests. The HTTP integration suite exercises the customer → agent booking → customer claim → admin completion/payment → commission approval/payout → taxi dispatch → driver trip-completion flow. This is not production readiness: full browser/accessibility QA, independent security review, backup/restore testing, endpoint-by-endpoint authorization review, real payment/email/WhatsApp providers, document storage and business/legal approvals remain unverified.
 
 ## Non-negotiable business rules
 1. All booking availability checks are server-side and atomic across customer and agent channels.

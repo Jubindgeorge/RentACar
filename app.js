@@ -14,13 +14,14 @@ var usersRouter = require('./routes/users');
 var apiRouter = require('./routes/api');
 var agentsRouter = require('./routes/agents');
 var driversRouter = require('./routes/drivers');
+var adminAccessRouter = require('./routes/adminAccess');
 
 var app = express();
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
 // A random fallback is convenient locally, but it invalidates sessions on restart.
 // Production must provide a stable secret through the hosting environment.
-if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+if (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview' && !process.env.SESSION_SECRET) {
   throw new Error('SESSION_SECRET must be configured in production.');
 }
 app.disable('x-powered-by');
@@ -78,6 +79,7 @@ app.locals.databaseReady.catch(error => {
 app.use('/api', apiRouter);
 app.use('/api/agents', agentsRouter);
 app.use('/api/drivers', driversRouter);
+app.use('/api/admin/access', adminAccessRouter);
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
 

@@ -80,7 +80,9 @@ test('administrator, taxi and rental plan schemas enforce controlled values', ()
   const Admin = require('../Models/adminModel');
   const TaxiRide = require('../Models/taxiRideModel');
   const RentalPlan = require('../Models/rentalPlanModel');
-  assert.equal(Admin.schema.path('singletonKey').options.unique, true);
+  assert.equal(Admin.schema.path('singletonKey'), undefined);
+  assert.equal(Admin.schema.path('superAdmin').options.default, false);
+  assert.equal(Admin.schema.path('roleId').options.ref, 'StaffRole');
   assert.deepEqual(TaxiRide.schema.path('status').enumValues, ['requested','confirmed','driver_assigned','on_trip','completed','cancelled']);
   assert.deepEqual(RentalPlan.schema.path('code').enumValues, ['daily','weekly','monthly']);
 });

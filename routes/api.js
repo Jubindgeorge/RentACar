@@ -27,8 +27,8 @@ router.post('/admin/auth/bootstrap', loginRateLimit, asyncRoute(async (req, res)
   const fullName = String(req.body.fullName || '').trim();
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
-  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12) return res.status(400).json({ error: 'Enter a valid name/email and a password of at least 12 characters.' });
-  const admin = await Admin.create({ fullName, email, password });
+  if (!fullName || !email || email.length > 254 || /\s/.test(email) || password.length < 12) return res.status(400).json({ error: 'Enter a username (email format is optional) and a password of at least 12 characters.' });
+  const admin = await Admin.create({ fullName, email, password, superAdmin: true });
   await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
   req.session.role = 'admin';
   req.session.adminId = admin._id.toString();
@@ -38,11 +38,11 @@ router.post('/admin/auth/bootstrap', loginRateLimit, asyncRoute(async (req, res)
 }));
 
 router.post('/admin/auth/login', loginRateLimit, asyncRoute(async (req, res) => {
-  const email = String(req.body.email || '').trim().toLowerCase();
+  const email = String(req.body.email || req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   const Admin = require('../Models/adminModel');
-  const admin = await Admin.findOne({ email, active: true }).select('+password');
-  if (!admin || !(await admin.verifyPassword(password))) return res.status(401).json({ error: 'Email or password is incorrect.' });
+  const admin = email && email.length <= 254 && !/\s/.test(email) ? await Admin.findOne({ email, active: true }).select('+password') : null;
+  if (!admin || !(await admin.verifyPassword(password))) return res.status(401).json({ error: 'Username or password is incorrect.' });
   await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
   req.session.role = 'admin';
   req.session.adminId = admin._id.toString();
