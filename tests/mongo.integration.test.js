@@ -180,7 +180,7 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
       }
     });
     assert.equal(car.status, 201, car.raw);
-    assert.match(car.data.car.imageUrl, /^\\/api\\/car-images\\/[a-f0-9]{24}$/i);
+    assert.match(car.data.car.imageUrl, /^\/api\/car-images\/[a-f0-9]{24}$/i);
     const firstImageUrl = car.data.car.imageUrl;
     const firstImageResponse = await fetch(base + firstImageUrl, { headers: { cookie: admin.cookie } });
     assert.equal(firstImageResponse.status, 200);
