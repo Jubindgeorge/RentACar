@@ -60,7 +60,7 @@ router.patch('/roles/:id', requireAdmin, asyncRoute(async (req,res) => {
 }));
 router.delete('/roles/:id', requireAdmin, asyncRoute(async (req,res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({error:'Invalid role ID.'});
-  const assigned = await Admin.countDocuments({roleId:req.params.id,active:true});
+  const assigned = await Admin.countDocuments({roleId:req.params.id});
   if (assigned) return res.status(409).json({error:'This role is assigned to active staff. Reassign them before deleting it.'});
   const role = await StaffRole.findOneAndDelete({_id:req.params.id,isSystem:false});
   if (!role) return res.status(404).json({error:'Custom role not found.'});
@@ -90,7 +90,10 @@ router.patch('/staff/:id', requireAdmin, asyncRoute(async (req,res) => {
     if (!role) return res.status(400).json({error:'Selected role is unavailable.'});
     staff.roleId=role._id;
   }
-  if (req.body.active !== undefined) staff.active=Boolean(req.body.active);
+  if (req.body.active !== undefined) {
+    if (typeof req.body.active !== 'boolean') return res.status(400).json({error:'Account active must be true or false.'});
+    staff.active=req.body.active;
+  }
   await staff.save();
   res.json({message:'Staff account updated.',staff:{_id:staff._id,fullName:staff.fullName,email:staff.email,active:staff.active,roleId:staff.roleId}});
 }));
