@@ -6,6 +6,13 @@ const requireAdmin = require('../middleware/requireAdmin');
 
 const router = express.Router();
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+async function prepareStaffAccountIndex() {
+  // Older versions enforced a single admin through singletonKey_1. Remove that legacy index once so multiple staff logins can be created.
+  const indexes = await Admin.collection.indexes();
+  const legacy = indexes.find(index => index.name === 'singletonKey_1');
+  if (legacy) await Admin.collection.dropIndex('singletonKey_1');
+}
+
 const PERMISSIONS = [
   'dashboard.view','cars.view','cars.create','cars.edit','cars.delete',
   'bookings.view','bookings.manage','customers.view','payments.view','payments.manage',
@@ -69,6 +76,7 @@ router.post('/staff', requireAdmin, asyncRoute(async (req,res) => {
   if (!mongoose.isValidObjectId(req.body.roleId)) return res.status(400).json({error:'Select a valid staff role.'});
   const role=await StaffRole.findOne({_id:req.body.roleId,active:true});
   if (!role) return res.status(400).json({error:'Selected role is unavailable.'});
+  await prepareStaffAccountIndex();
   const staff=await Admin.create({fullName,email,password,roleId:role._id,superAdmin:false});
   res.status(201).json({message:'Staff account created.',staff:{_id:staff._id,fullName,email,active:staff.active,roleId:role._id}});
 }));
