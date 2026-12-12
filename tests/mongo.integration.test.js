@@ -397,3 +397,42 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     });
   }
 });
+
+
+test('Mongo session store reconnects after the database connection drops', {
+  skip: !uri,
+  timeout: 30000
+}, async () => {
+  const suffix = new mongoose.Types.ObjectId().toString();
+  const collectionName = 'ci_sessions_' + suffix;
+  const previousUri = process.env.MONGODB_URI;
+  process.env.MONGODB_URI = uri;
+  // The HTTP workflow test above loads config with an isolated database URI.
+  // Reload it here so reconnect after disconnect targets this test's database.
+  delete require.cache[require.resolve('../config/config')];
+  delete require.cache[require.resolve('../middleware/mongoSessionStore')];
+  const MongoSessionStore = require('../middleware/mongoSessionStore');
+  const store = new MongoSessionStore({ collectionName });
+
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+    await new Promise((resolve, reject) => store.set('reconnect-check', {
+      marker: 'persisted-before-disconnect',
+      cookie: { maxAge: 60000 }
+    }, error => error ? reject(error) : resolve()));
+
+    await mongoose.disconnect();
+
+    const restored = await new Promise((resolve, reject) => {
+      store.get('reconnect-check', (error, value) => error ? reject(error) : resolve(value));
+    });
+    assert.equal(restored.marker, 'persisted-before-disconnect');
+    assert.equal(mongoose.connection.readyState, 1);
+  } finally {
+    if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
+      await mongoose.connection.db.collection(collectionName).drop().catch(() => {});
+    }
+    await mongoose.disconnect();
+    process.env.MONGODB_URI = previousUri;
+  }
+});
