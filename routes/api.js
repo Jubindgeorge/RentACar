@@ -26,6 +26,19 @@ async function saveVehicleImage(dataUrl) {
   if (!buffer.length || buffer.length > VEHICLE_IMAGE_MAX_BYTES) {
     const error = new Error('Vehicle image must be 4 MB or smaller.'); error.status = 413; throw error;
   }
+  // Do not trust the browser-supplied MIME type; verify the actual file signature.
+  const detectedType = buffer.length >= 12 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    ? 'image/jpeg'
+    : buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      ? 'image/png'
+      : buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
+        ? 'image/webp'
+        : null;
+  if (detectedType !== match[1]) {
+    const error = new Error('The selected file is not a valid JPG, PNG or WebP image.');
+    error.status = 400;
+    throw error;
+  }
   const bucket = imageBucket();
   const id = new ObjectId();
   await new Promise((resolve, reject) => {
@@ -143,8 +156,20 @@ router.post('/admin/cars', requireAdmin, asyncRoute(async (req, res) => {
   const allowed = ['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','description','pickupLocation','available'];
   const data = {};
   allowed.forEach(key => { if (req.body[key] !== undefined) data[key] = req.body[key]; });
-  if (req.body.imageDataUrl) data.imageUrl = await saveVehicleImage(req.body.imageDataUrl);
-  const car = await Car.create(data);
+  let uploadedImageUrl = '';
+  if (req.body.imageDataUrl) {
+    uploadedImageUrl = await saveVehicleImage(req.body.imageDataUrl);
+    data.imageUrl = uploadedImageUrl;
+  }
+  let car;
+  try {
+    car = await Car.create(data);
+  } catch (error) {
+    if (uploadedImageUrl) await deleteVehicleImage(uploadedImageUrl).catch(cleanupError => {
+      console.error('Unable to clean up an unused vehicle image:', cleanupError.message);
+    });
+    throw error;
+  }
   res.status(201).json({ message: 'Car created.', car });
 }));
 
@@ -154,15 +179,30 @@ router.patch('/admin/cars/:id', requireAdmin, asyncRoute(async (req, res) => {
   if (!car) return res.status(404).json({ error: 'Car not found.' });
   const allowed = ['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','description','pickupLocation','available'];
   allowed.forEach(key => { if (req.body[key] !== undefined) car[key] = req.body[key]; });
+  if (req.body.imageDataUrl && req.body.removeImage === true) {
+    return res.status(400).json({ error: 'Choose either a new vehicle photo or remove the current photo, not both.' });
+  }
+  const oldImage = car.imageUrl;
+  let replacementImageUrl = '';
   if (req.body.imageDataUrl) {
-    const oldImage = car.imageUrl;
-    car.imageUrl = await saveVehicleImage(req.body.imageDataUrl);
-    await deleteVehicleImage(oldImage);
+    replacementImageUrl = await saveVehicleImage(req.body.imageDataUrl);
+    car.imageUrl = replacementImageUrl;
+  } else if (req.body.removeImage === true) {
+    car.imageUrl = '';
   }
-  if (req.body.removeImage === true) {
-    const oldImage = car.imageUrl; car.imageUrl = ''; await deleteVehicleImage(oldImage);
+  try {
+    await car.save();
+  } catch (error) {
+    if (replacementImageUrl) await deleteVehicleImage(replacementImageUrl).catch(cleanupError => {
+      console.error('Unable to clean up a failed vehicle image replacement:', cleanupError.message);
+    });
+    throw error;
   }
-  await car.save();
+  if (replacementImageUrl || req.body.removeImage === true) {
+    await deleteVehicleImage(oldImage).catch(cleanupError => {
+      console.error('Unable to delete the previous vehicle image:', cleanupError.message);
+    });
+  }
   res.json({ message: 'Car updated.', car });
 }));
 
