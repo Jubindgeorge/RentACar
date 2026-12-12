@@ -4,6 +4,11 @@ function requiredPermission(req) {
   const method = req.method.toUpperCase();
   const path = req.baseUrl + req.path;
   if (path.startsWith('/api/admin/access/')) return 'access.manage';
+  if (path.startsWith('/api/agents/admin/commissions')) return 'agents.manage';
+  if (path === '/api/agents/admin') return method === 'GET' ? 'agents.view' : 'agents.manage';
+  if (path.startsWith('/api/agents/admin/')) return 'agents.manage';
+  if (path === '/api/drivers/admin') return method === 'GET' ? 'drivers.view' : 'drivers.manage';
+  if (path.startsWith('/api/drivers/admin/')) return 'drivers.manage';
   if (path === '/api/admin/cars') return method === 'GET' ? 'cars.view' : method === 'POST' ? 'cars.create' : 'cars.edit';
   if (path.startsWith('/api/admin/cars/')) return method === 'DELETE' ? 'cars.delete' : 'cars.edit';
   if (path === '/api/admin/bookings') return 'bookings.view';
@@ -19,7 +24,7 @@ function requiredPermission(req) {
   return 'dashboard.view';
 }
 
-module.exports = async function requireAdmin(req, res, next) {
+async function requireAdmin(req, res, next) {
   if (!req.session || req.session.role !== 'admin' || req.session.adminAuthenticated !== true || !req.session.adminId) {
     return res.status(401).json({ error: 'Administrator sign-in required.' });
   }
