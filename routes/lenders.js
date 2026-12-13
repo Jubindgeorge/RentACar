@@ -171,6 +171,11 @@ router.patch('/admin/:id',requireAdmin,asyncRoute(async(req,res)=>{
   if(!lender)return res.status(404).json({error:'Lender not found.'});
   if(req.body.verificationStatus!==undefined){
     if(!['approved','rejected','suspended'].includes(req.body.verificationStatus))return res.status(400).json({error:'Invalid lender verification status.'});
+    if(req.body.verificationStatus==='approved'){
+      const requiredDocs=lender.accountType==='company'?['identity','business_license']:['identity'];
+      const missing=requiredDocs.filter(purpose=>!lender.documents.some(doc=>doc.purpose===purpose));
+      if(missing.length)return res.status(409).json({error:'Cannot approve lender until these documents are uploaded: '+missing.join(', ')});
+    }
     lender.verificationStatus=req.body.verificationStatus;
     if(req.body.verificationStatus==='approved')lender.active=true;
     if(req.body.verificationStatus==='suspended')lender.active=false;
@@ -188,7 +193,17 @@ router.patch('/admin/cars/:id/review',requireAdmin,asyncRoute(async(req,res)=>{
   if(!['approved','rejected','suspended'].includes(status))return res.status(400).json({error:'Invalid vehicle review status.'});
   const car=await Car.findOne({_id:req.params.id,owner:{$ne:null}});
   if(!car)return res.status(404).json({error:'Lender vehicle not found.'});
+  if(status==='approved'){
+    const lender=await Lender.findOne({_id:car.owner,active:true,verificationStatus:'approved'});
+    if(!lender)return res.status(409).json({error:'The vehicle owner must be verified before approving a vehicle.'});
+    const requiredDocs=['vehicle_registration','vehicle_insurance'];
+    const missing=requiredDocs.filter(purpose=>!lender.documents.some(doc=>doc.purpose===purpose&&String(doc.car)===String(car._id)));
+    if(missing.length)return res.status(409).json({error:'Cannot approve vehicle until these documents are uploaded: '+missing.join(', ')});
+  }
   car.approvalStatus=status;
+  car.approvalNotes=String(req.body.note||'').trim().slice(0,500);
+  car.reviewedAt=new Date();
+  car.reviewedBy=req.session.adminId||null;
   car.available=status==='approved'&&req.body.available!==false;
   await car.save();
   res.json({message:'Vehicle review saved.',car});
