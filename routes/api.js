@@ -388,7 +388,19 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
       booking.paymentStatus = booking.amountPaid === 0
         ? (payment.amountRefunded > 0 ? 'refunded' : 'unpaid')
         : booking.amountPaid + 0.001 >= booking.totalPrice ? 'paid' : 'partial';
-      await booking.save({ session });
+      await booking.save({ session });      const lenderPayout = await require('../Models/lenderPayoutModel').findOne({ booking: booking._id }).session(session);
+      if (lenderPayout) {
+        if (lenderPayout.status === 'paid') {
+          const error = new Error('The lender payout has already been released. Reconcile the lender settlement before recording a refund.');
+          error.code = 'PAYOUT_ALREADY_RELEASED';
+          throw error;
+        }
+        if (['pending','approved','held'].includes(lenderPayout.status)) {
+          lenderPayout.status = booking.paymentStatus === 'refunded' ? 'reversed' : 'held';
+          lenderPayout.notes = 'Held or reversed automatically because a booking refund was recorded; administrator review required.';
+          await lenderPayout.save({ session });
+        }
+      }
       const Commission = require('../Models/commissionModel');
       const commission = await Commission.findOne({ booking: booking._id }).session(session);
       if (commission && ['pending','approved'].includes(commission.status)) {
@@ -404,7 +416,7 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
     });
   } catch (error) {
     if (error.code === 'PAYMENT_NOT_FOUND') return res.status(404).json({ error: error.message });
-    if (['PAYMENT_NOT_REFUNDABLE','BOOKING_NOT_FOUND','INVALID_REFUND_AMOUNT','REFUND_EXCEEDS_BOOKING_BALANCE'].includes(error.code)) return res.status(409).json({ error: error.message });
+    if (['PAYMENT_NOT_REFUNDABLE','BOOKING_NOT_FOUND','INVALID_REFUND_AMOUNT','REFUND_EXCEEDS_BOOKING_BALANCE','PAYOUT_ALREADY_RELEASED'].includes(error.code)) return res.status(409).json({ error: error.message });
     throw error;
   } finally {
     await session.endSession();
@@ -472,12 +484,14 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
         if (!commission) {
           const agent = await Agent.findById(booking.agent).session(session);
           if (agent) {
+            const lender = booking.lender ? await require('../Models/lenderModel').findById(booking.lender).session(session) : null;
+            const commissionBasis = booking.lender && lender ? Math.round(booking.totalPrice * lender.platformFeePercent) / 100 : booking.totalPrice;
             const amount = agent.commissionType === 'percentage'
-              ? Math.round(booking.totalPrice * agent.commissionValue) / 100
-              : Math.min(agent.commissionValue, booking.totalPrice);
+              ? Math.round(commissionBasis * agent.commissionValue) / 100
+              : Math.min(agent.commissionValue, commissionBasis);
             const created = await Commission.create([{
               booking: booking._id, agent: agent._id, agentIdSnapshot: booking.agentIdSnapshot || agent.agentId,
-              basisAmount: booking.totalPrice, currency: booking.currency,
+              basisAmount: commissionBasis, currency: booking.currency,
               ruleType: agent.commissionType, ruleValue: agent.commissionValue,
               amount: Math.round(amount * 100) / 100
             }], { session });
