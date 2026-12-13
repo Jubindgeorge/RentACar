@@ -17,16 +17,16 @@ const PERMISSIONS = [
   'dashboard.view','cars.view','cars.create','cars.edit','cars.delete',
   'bookings.view','bookings.manage','customers.view','payments.view','payments.manage',
   'pricing.manage','agents.view','agents.manage','drivers.view','drivers.manage',
-  'taxi.view','taxi.manage','reports.view','locations.view','access.manage'
+  'taxi.view','taxi.manage','lenders.view','lenders.manage','payouts.manage','reports.view','locations.view','access.manage'
 ];
 
 router.get('/roles', requireAdmin, asyncRoute(async (req,res) => {
   if (!(await StaffRole.exists({}))) {
     const defaults = [
-      {name:'Manager',key:'manager',description:'Bookings, customers and operational reports.',permissions:['dashboard.view','cars.view','bookings.view','bookings.manage','customers.view','payments.view','reports.view','taxi.view']},
+      {name:'Manager',key:'manager',description:'Bookings, customers, fleet and lender operations.',permissions:['dashboard.view','cars.view','bookings.view','bookings.manage','customers.view','payments.view','lenders.view','lenders.manage','payouts.manage','reports.view','taxi.view']},
       {name:'Booking Staff',key:'booking-staff',description:'Create and manage customer bookings.',permissions:['dashboard.view','cars.view','bookings.view','bookings.manage','customers.view']},
-      {name:'Fleet Manager',key:'fleet-manager',description:'Manage vehicles and fleet availability.',permissions:['dashboard.view','cars.view','cars.create','cars.edit','cars.delete','bookings.view']},
-      {name:'Accountant',key:'accountant',description:'View payments and manage payment records.',permissions:['dashboard.view','bookings.view','payments.view','payments.manage','reports.view']},
+      {name:'Fleet Manager',key:'fleet-manager',description:'Manage vehicles, owner verification and fleet availability.',permissions:['dashboard.view','cars.view','cars.create','cars.edit','cars.delete','lenders.view','lenders.manage','bookings.view']},
+      {name:'Accountant',key:'accountant',description:'View payments and manage payment and lender payout records.',permissions:['dashboard.view','bookings.view','payments.view','payments.manage','payouts.manage','reports.view']},
       {name:'Agent Manager',key:'agent-manager',description:'Manage agent operations and commissions.',permissions:['dashboard.view','agents.view','agents.manage','bookings.view','reports.view']},
       {name:'Driver Manager',key:'driver-manager',description:'Manage drivers, assignments and taxi operations.',permissions:['dashboard.view','drivers.view','drivers.manage','taxi.view','taxi.manage']}
     ];
