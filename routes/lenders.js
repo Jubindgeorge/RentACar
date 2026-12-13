@@ -121,6 +121,21 @@ router.get('/admin/documents/:id',requireAdmin,asyncRoute(async(req,res)=>{
   if(!lender)return res.status(404).end();
   await streamDocument(lender,req.params.id,res);
 }));
+router.get('/vehicle-options',requireLender,asyncRoute(async(req,res)=>{
+  const brand=String(req.query.brand||'').trim();
+  const filter={};
+  if(brand)filter.brand=brand;
+  const [brands,models,categories,pickupLocations]=await Promise.all([
+    Car.distinct('brand',{brand:{$exists:true,$nin:['',null]}}),
+    Car.distinct('model',{...filter,model:{$exists:true,$nin:['',null]}}),
+    Car.distinct('category',{category:{$exists:true,$nin:['',null]}}),
+    Car.distinct('pickupLocation',{pickupLocation:{$exists:true,$nin:['',null]}})
+  ]);
+  const clean=values=>values.map(value=>String(value||'').trim()).filter(Boolean).sort((a,b)=>a.localeCompare(b));
+  res.set('Cache-Control','private, no-store');
+  res.json({brands:clean(brands),models:clean(models),categories:clean(categories),pickupLocations:clean(pickupLocations),transmissions:['Automatic','Manual'],fuels:['Petrol','Diesel','Hybrid','Electric'],seats:[2,4,5,6,7,8,9,12,15]});
+}));
+
 router.post('/cars',requireLender,asyncRoute(async(req,res)=>{
   if(req.lender.verificationStatus!=='approved')return res.status(403).json({error:'Your lender account must be verified before adding vehicles.'});
   const allowed=['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','description','pickupLocation'];
