@@ -55,12 +55,12 @@ GitHub Actions runs:
 
 - Payments are recorded in a ledger after funds are received/verified elsewhere. There is **no live card/payment gateway**, provider webhook, or automatic bank/card refund integration.
 - Email and WhatsApp delivery are not connected to production providers.
-- Customer document storage/verification, digital rental agreements/signatures, vehicle pickup/return inspections, maintenance/insurance workflows, multi-branch operations and Arabic/RTL QA remain unfinished.
+- Customer document storage/verification, digital rental agreements/signatures, vehicle pickup/return inspections, maintenance/insurance workflows, multi-branch operations and Malayalam/English accessibility QA remain unfinished.
 - The HTTP integration suite is not a substitute for full cross-browser visual/accessibility testing or an independent security review.
-- UAE VAT, rental terms, deposits, cancellation/refund policies, privacy notices and operating procedures require owner/accountant/legal approval.
+- Kerala/India operating terms, applicable GST and other tax treatment, deposits, cancellation/refund policies, privacy notices and operating procedures require owner/chartered-accountant/legal approval.
 
-## Render deployment
+## Vercel production deployment
 
-A Render Blueprint is provided in `render.yaml`. Before creating a production service, set `MONGODB_URI`, verify the database network/access policy, and confirm the selected Render plan supports the required uptime and networking. Keep the service on a reviewed, approved branch. Do not merge or deploy this draft PR without owner approval.
+The current production application is deployed on Vercel from the `main` branch. Keep `MONGODB_URI`, `SESSION_SECRET` and any one-time administrator bootstrap/reset tokens in private Vercel environment variables. Verify the MongoDB Atlas network policy and production health endpoint after each release. Do not expose secret values in logs, source control or chat. `render.yaml` is a legacy alternative configuration and is not the active production deployment.
 
 Never commit `.env`, database credentials, payment secrets, bootstrap tokens or customer documents.
