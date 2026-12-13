@@ -134,7 +134,7 @@ router.get('/car-images/:id', asyncRoute(async (req, res) => {
 }));
 
 router.get('/cars', asyncRoute(async (req, res) => {
-  const filter = { available: true, approvalStatus: 'approved' };
+  const filter = { available: true, $or: [{ approvalStatus: 'approved' }, { approvalStatus: { $exists: false } }] };
   if (req.query.category) filter.category = String(req.query.category).slice(0, 80);
   const cars = await Car.find(filter).sort({ createdAt: -1 }).lean();
   res.json({ cars });
@@ -142,7 +142,7 @@ router.get('/cars', asyncRoute(async (req, res) => {
 
 router.get('/cars/:id', asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid car ID.' });
-  const car = await Car.findOne({ _id: req.params.id, available: true, approvalStatus: 'approved' }).lean();
+  const car = await Car.findOne({ _id: req.params.id, available: true, $or: [{ approvalStatus: 'approved' }, { approvalStatus: { $exists: false } }] }).lean();
   if (!car) return res.status(404).json({ error: 'Car not found or unavailable.' });
   res.json({ car });
 }));
