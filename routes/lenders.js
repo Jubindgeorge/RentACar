@@ -129,6 +129,22 @@ router.post('/cars',requireLender,asyncRoute(async(req,res)=>{
   res.status(201).json({message:'Vehicle submitted for admin verification.',car});
 }));
 
+router.patch('/cars/:id',requireLender,asyncRoute(async(req,res)=>{
+  if(req.lender.verificationStatus!=='approved')return res.status(403).json({error:'Your lender account must be verified before editing vehicles.'});
+  const car=await Car.findOne({_id:req.params.id,owner:req.session.lenderId});
+  if(!car)return res.status(404).json({error:'Vehicle not found in your lender account.'});
+  const activeBooking=await Booking.exists({car:car._id,status:{$in:['pending','confirmed','active']}});
+  if(activeBooking)return res.status(409).json({error:'This vehicle has an active or pending booking. Contact DriveGo operations before changing its details.'});
+  const allowed=['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','description','pickupLocation'];
+  allowed.forEach(key=>{if(req.body[key]!==undefined)car[key]=req.body[key];});
+  car.approvalStatus='pending';
+  car.available=false;
+  car.approvalNotes='Updated by vehicle owner; administrator re-review required.';
+  car.reviewedAt=null;
+  car.reviewedBy=null;
+  await car.save();
+  res.json({message:'Vehicle updated and returned to the approval queue.',car});
+}));
 router.patch('/cars/:id/availability',requireLender,asyncRoute(async(req,res)=>{
   if(typeof req.body.available!=='boolean')return res.status(400).json({error:'Availability must be true or false.'});
   const car=await Car.findOne({_id:req.params.id,owner:req.session.lenderId,approvalStatus:'approved'});
