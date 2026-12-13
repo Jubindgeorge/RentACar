@@ -10,7 +10,7 @@ async function createBookingWithoutOverlap(carId, start, end, data) {
   try {
     await session.withTransaction(async () => {
       const car = await Car.findOneAndUpdate(
-        { _id: carId, available: true },
+        { _id: carId, available: true, approvalStatus: 'approved' },
         { $inc: { bookingVersion: 1 } },
         { returnDocument: 'after', session }
       );
