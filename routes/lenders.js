@@ -141,13 +141,13 @@ router.patch('/cars/:id/availability',requireLender,asyncRoute(async(req,res)=>{
 router.post('/bookings/:id/decision',requireLender,asyncRoute(async(req,res)=>{
   const decision=String(req.body.decision||'');
   if(!['accept','reject'].includes(decision))return res.status(400).json({error:'Decision must be accept or reject.'});
-  const booking=await Booking.findOne({_id:req.params.id,lender:req.session.lenderId,status:'pending',lenderApprovalStatus:'pending'});
+  if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid booking ID.'});
+  const booking=await Booking.findOneAndUpdate(
+    {_id:req.params.id,lender:req.session.lenderId,status:'pending',lenderApprovalStatus:'pending'},
+    {$set:{lenderApprovalStatus:decision==='accept'?'approved':'rejected',lenderDecisionAt:new Date(),lenderDecisionNote:String(req.body.note||'').trim().slice(0,300),status:decision==='accept'?'confirmed':'cancelled'}},
+    {returnDocument:'after',runValidators:true}
+  );
   if(!booking)return res.status(404).json({error:'Pending booking request not found in your lender account.'});
-  booking.lenderApprovalStatus=decision==='accept'?'approved':'rejected';
-  booking.lenderDecisionAt=new Date();
-  booking.lenderDecisionNote=String(req.body.note||'').trim().slice(0,300);
-  booking.status=decision==='accept'?'confirmed':'cancelled';
-  await booking.save();
   res.json({message:decision==='accept'?'Booking accepted and confirmed.':'Booking declined.',booking});
 }));
 
