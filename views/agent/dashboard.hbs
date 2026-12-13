@@ -13,14 +13,14 @@ async function load(){
   $('identity').textContent=a.fullName+' · '+a.email;
   $('agentid').textContent=a.agentId;
   $('count').textContent=(d.bookings||[]).length;
-  $('earned').textContent=c.reduce((s,x)=>s+Number(x.amount||0),0).toFixed(2)+' '+(c[0]?.currency||'AED');
+  $('earned').textContent=c.reduce((s,x)=>s+Number(x.amount||0),0).toFixed(2)+' '+(c[0]?.currency||'INR');
   $('pending').textContent=c.filter(x=>x.status==='pending').reduce((s,x)=>s+Number(x.amount||0),0).toFixed(2);
   $('bookings').innerHTML=(d.bookings||[]).map(b=>'<article class="item"><h3>'+esc(b.car?.name||'Vehicle')+'</h3><p>'+esc(b.customerName)+' · '+esc(b.status)+'</p><p>'+new Date(b.pickupAt).toLocaleString()+' → '+new Date(b.dropoffAt).toLocaleString()+'</p><strong>'+Number(b.totalPrice).toFixed(2)+' '+esc(b.currency)+'</strong></article>').join('')||'<p>No bookings yet.</p>';
   $('commissions').innerHTML=c.map(x=>'<article class="item"><h3>'+Number(x.amount).toFixed(2)+' '+esc(x.currency)+'</h3><p>'+esc(x.status)+' · '+esc(x.ruleType)+' '+esc(x.ruleValue)+'</p><p>'+new Date(x.createdAt).toLocaleDateString()+'</p></article>').join('')||'<p>No commissions yet.</p>';
 }
 async function loadCars(){
   const d=await api('/api/cars');
-  $('agent-cars').innerHTML='<option value="">Choose an available vehicle</option>'+(d.cars||[]).map(c=>'<option value="'+esc(c._id)+'">'+esc(c.name)+' · '+Number(c.dailyRate).toFixed(2)+' '+esc(c.currency||'AED')+'/day</option>').join('');
+  $('agent-cars').innerHTML='<option value="">Choose an available vehicle</option>'+(d.cars||[]).map(c=>'<option value="'+esc(c._id)+'">'+esc(c.name)+' · '+Number(c.dailyRate).toFixed(2)+' '+esc(c.currency||'INR')+'/day</option>').join('');
   if(!(d.cars||[]).length)$('booking-message').textContent='No vehicles are currently available. Please check again later.';
 }
 $('logout').onclick=async()=>{
