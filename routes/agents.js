@@ -95,7 +95,7 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  if(!mongoose.isValidObjectId(carId))return res.status(400).json({error:'Invalid vehicle.'});
  const start=new Date(pickupAt),end=new Date(dropoffAt);
  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start<new Date()||end<=start)return res.status(400).json({error:'Choose a future pickup and a later return.'});
- const car=await Car.findOne({_id:carId,available:true,approvalStatus:'approved'});
+ const car=await Car.findOne({_id:carId,available:true,$or:[{approvalStatus:'approved'},{approvalStatus:{$exists:false}}]});
  if(!car)return res.status(404).json({error:'Vehicle is not available.'});
  const days=Math.max(1,Math.ceil((end-start)/86400000));
  const validPlan=['daily','weekly','monthly'].includes(plan)?plan:'daily';
