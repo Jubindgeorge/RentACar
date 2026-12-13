@@ -33,3 +33,16 @@ test('lender APIs expose registration, document upload, owner-scoped bookings an
   const paths=lenders.stack.filter(x=>x.route).map(x=>x.route.path);
   for(const path of ['/register','/login','/me','/documents','/cars','/bookings/:id/decision','/admin','/admin/:id','/admin/cars/:id/review','/admin/payouts/:id/status'])assert.ok(paths.includes(path),path);
 });
+
+test('lender booking decisions are owner-scoped and atomically transition pending requests',()=>{
+  const source=require('fs').readFileSync(require.resolve('../routes/lenders'),'utf8');
+  assert.match(source,/findOneAndUpdate\(/);
+  assert.match(source,/lender:req\.session\.lenderId,status:'pending',lenderApprovalStatus:'pending'/);
+  assert.match(source,/lenderApprovalStatus:decision==='accept'\?'approved':'rejected'/);
+});
+test('lender payouts are held until full payment and platform fee funds agent commission',()=>{
+  const source=require('fs').readFileSync(require.resolve('../routes/api'),'utf8');
+  assert.match(source,/fullyPaid \? 'pending' : 'held'/);
+  assert.match(source,/commissionBasis = booking\.lender && lender \? Math\.round\(booking\.totalPrice \* lender\.platformFeePercent\) \/ 100/);
+  assert.match(source,/PAYOUT_ALREADY_RELEASED/);
+});
