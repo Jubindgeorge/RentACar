@@ -111,7 +111,7 @@ A multi-branch car-rental and taxi operation with five coordinated portals: cust
 ### Phase 4 — customer experience and growth
 - [ ] Search/filter and full responsive/browser QA.
 - [ ] Email/WhatsApp notifications and template management.
-- [ ] English/Arabic translations and RTL QA.
+- [ ] Malayalam/English language support and accessibility QA.
 - [ ] Corporate accounts, airport/chauffeur options, loyalty and referral features.
 - [ ] PWA and later AI/native app work.
 
