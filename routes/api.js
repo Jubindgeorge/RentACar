@@ -134,7 +134,7 @@ router.get('/car-images/:id', asyncRoute(async (req, res) => {
 }));
 
 router.get('/cars', asyncRoute(async (req, res) => {
-  const filter = { available: true };
+  const filter = { available: true, $or: [{ approvalStatus: 'approved' }, { approvalStatus: { $exists: false } }] };
   if (req.query.category) filter.category = String(req.query.category).slice(0, 80);
   const cars = await Car.find(filter).sort({ createdAt: -1 }).lean();
   res.json({ cars });
@@ -142,7 +142,7 @@ router.get('/cars', asyncRoute(async (req, res) => {
 
 router.get('/cars/:id', asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid car ID.' });
-  const car = await Car.findOne({ _id: req.params.id, available: true }).lean();
+  const car = await Car.findOne({ _id: req.params.id, available: true, $or: [{ approvalStatus: 'approved' }, { approvalStatus: { $exists: false } }] }).lean();
   if (!car) return res.status(404).json({ error: 'Car not found or unavailable.' });
   res.json({ car });
 }));
@@ -241,7 +241,8 @@ router.post('/bookings', asyncRoute(async (req, res) => {
   let booking;
   try {
     booking = await createBookingWithoutOverlap(car._id, start, end, {
-      locationAccessTokenHash, customerUser: req.session.userId, rentalPlan: requestedPlan,
+      locationAccessTokenHash, customerUser: req.session.userId, lender: car.owner || null,
+      lenderApprovalStatus: car.owner ? 'pending' : 'not_required', rentalPlan: requestedPlan,
       customerName: customer.fullname, customerEmail: customer.email,
       customerPhone: customerPhone.trim(), pickupLocation: pickupLocation.trim(),
       dropoffLocation: dropoffLocation.trim(), totalPrice
@@ -304,6 +305,7 @@ router.post('/my/bookings/:id/cancel', asyncRoute(async (req, res) => {
           note: 'Automatically reversed because the customer cancelled the booking.'
         }], { session });
       }
+
     });
   } catch (error) {
     if (error.code === 'BOOKING_NOT_FOUND') return res.status(404).json({ error: error.message });
@@ -386,7 +388,19 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
       booking.paymentStatus = booking.amountPaid === 0
         ? (payment.amountRefunded > 0 ? 'refunded' : 'unpaid')
         : booking.amountPaid + 0.001 >= booking.totalPrice ? 'paid' : 'partial';
-      await booking.save({ session });
+      await booking.save({ session });      const lenderPayout = await require('../Models/lenderPayoutModel').findOne({ booking: booking._id }).session(session);
+      if (lenderPayout) {
+        if (lenderPayout.status === 'paid') {
+          const error = new Error('The lender payout has already been released. Reconcile the lender settlement before recording a refund.');
+          error.code = 'PAYOUT_ALREADY_RELEASED';
+          throw error;
+        }
+        if (['pending','approved','held'].includes(lenderPayout.status)) {
+          lenderPayout.status = booking.paymentStatus === 'refunded' ? 'reversed' : 'held';
+          lenderPayout.notes = 'Held or reversed automatically because a booking refund was recorded; administrator review required.';
+          await lenderPayout.save({ session });
+        }
+      }
       const Commission = require('../Models/commissionModel');
       const commission = await Commission.findOne({ booking: booking._id }).session(session);
       if (commission && ['pending','approved'].includes(commission.status)) {
@@ -402,7 +416,7 @@ router.post('/admin/payments/:id/refund', requireAdmin, asyncRoute(async (req, r
     });
   } catch (error) {
     if (error.code === 'PAYMENT_NOT_FOUND') return res.status(404).json({ error: error.message });
-    if (['PAYMENT_NOT_REFUNDABLE','BOOKING_NOT_FOUND','INVALID_REFUND_AMOUNT','REFUND_EXCEEDS_BOOKING_BALANCE'].includes(error.code)) return res.status(409).json({ error: error.message });
+    if (['PAYMENT_NOT_REFUNDABLE','BOOKING_NOT_FOUND','INVALID_REFUND_AMOUNT','REFUND_EXCEEDS_BOOKING_BALANCE','PAYOUT_ALREADY_RELEASED'].includes(error.code)) return res.status(409).json({ error: error.message });
     throw error;
   } finally {
     await session.endSession();
@@ -444,6 +458,18 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
         throw error;
       }
 
+      if (nextStatus === 'confirmed' && booking.lender && booking.lenderApprovalStatus !== 'approved') {
+        const overrideReason = String(req.body.overrideReason || '').trim();
+        if (req.body.overrideLenderApproval !== true || overrideReason.length < 8) {
+          const error = new Error('This vehicle requires lender approval. Use an explicit administrator override with a reason of at least 8 characters.');
+          error.code = 'LENDER_APPROVAL_REQUIRED';
+          throw error;
+        }
+        booking.lenderApprovalStatus = 'approved';
+        booking.lenderDecisionAt = new Date();
+        booking.lenderDecisionNote = 'Administrator override: ' + overrideReason.slice(0, 260);
+      }
+
       if (booking.status !== nextStatus) {
         booking.status = nextStatus;
         await booking.save({ session });
@@ -458,12 +484,14 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
         if (!commission) {
           const agent = await Agent.findById(booking.agent).session(session);
           if (agent) {
+            const lender = booking.lender ? await require('../Models/lenderModel').findById(booking.lender).session(session) : null;
+            const commissionBasis = booking.lender && lender ? Math.round(booking.totalPrice * lender.platformFeePercent) / 100 : booking.totalPrice;
             const amount = agent.commissionType === 'percentage'
-              ? Math.round(booking.totalPrice * agent.commissionValue) / 100
-              : Math.min(agent.commissionValue, booking.totalPrice);
+              ? Math.round(commissionBasis * agent.commissionValue) / 100
+              : Math.min(agent.commissionValue, commissionBasis);
             const created = await Commission.create([{
               booking: booking._id, agent: agent._id, agentIdSnapshot: booking.agentIdSnapshot || agent.agentId,
-              basisAmount: booking.totalPrice, currency: booking.currency,
+              basisAmount: commissionBasis, currency: booking.currency,
               ruleType: agent.commissionType, ruleValue: agent.commissionValue,
               amount: Math.round(amount * 100) / 100
             }], { session });
@@ -484,13 +512,47 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
           }], { session });
         }
       }
+      if (nextStatus === 'completed' && booking.lender) {
+        const Lender = require('../Models/lenderModel');
+        const LenderPayout = require('../Models/lenderPayoutModel');
+        const existingPayout = await LenderPayout.findOne({ booking: booking._id }).session(session);
+        if (!existingPayout) {
+          const lender = await Lender.findById(booking.lender).session(session);
+          if (lender) {
+            const grossAmount = Math.round(Number(booking.totalPrice) * 100) / 100;
+            const platformFeePercent = Number(lender.platformFeePercent || 0);
+            const platformFeeAmount = Math.round(grossAmount * platformFeePercent) / 100;
+            const fullyPaid = booking.paymentStatus === 'paid' && booking.amountPaid + 0.001 >= booking.totalPrice;
+            await LenderPayout.create([{
+              booking: booking._id, lender: lender._id, grossAmount, platformFeePercent,
+              platformFeeAmount, payoutAmount: Math.max(0, Math.round((grossAmount - platformFeeAmount) * 100) / 100),
+              currency: booking.currency, status: fullyPaid ? 'pending' : 'held',
+              notes: fullyPaid ? '' : 'Held automatically until the booking is fully paid.'
+            }], { session });
+          }
+        }
+      }
+      if (nextStatus === 'cancelled' && booking.lender) {
+        const LenderPayout = require('../Models/lenderPayoutModel');
+        const payout = await LenderPayout.findOne({ booking: booking._id }).session(session);
+        if (payout && ['pending','approved','held'].includes(payout.status)) {
+          payout.status = 'reversed';
+          payout.notes = 'Automatically reversed because the administrator cancelled the booking.';
+          payout.actorAdmin = req.session.adminId || null;
+          await payout.save({ session });
+        }
+      }
     });
   } catch (error) {
     if (error.code === 'BOOKING_NOT_FOUND') return res.status(404).json({ error: error.message });
-    if (error.code === 'INVALID_BOOKING_TRANSITION') return res.status(409).json({ error: error.message });
+    if (['INVALID_BOOKING_TRANSITION','LENDER_APPROVAL_REQUIRED'].includes(error.code)) return res.status(409).json({ error: error.message });
     if (error.code === 11000) {
-      commission = await require('../Models/commissionModel').findOne({ booking: req.params.id });
-      if (!commission) throw error;
+      const [existingCommission, existingPayout] = await Promise.all([
+        require('../Models/commissionModel').findOne({ booking: req.params.id }),
+        require('../Models/lenderPayoutModel').findOne({ booking: req.params.id })
+      ]);
+      if (!existingCommission && !existingPayout) throw error;
+      commission = existingCommission;
       booking = await Booking.findById(req.params.id);
     } else {
       throw error;
@@ -558,6 +620,14 @@ router.post('/admin/bookings/:id/payments', requireAdmin, asyncRoute(async (req,
       booking.amountPaid = Math.round((booking.amountPaid + amount) * 100) / 100;
       booking.paymentStatus = booking.amountPaid >= booking.totalPrice ? 'paid' : 'partial';
       await booking.save({ session });
+      if (booking.status === 'completed' && booking.paymentStatus === 'paid') {
+        const payout = await require('../Models/lenderPayoutModel').findOne({ booking: booking._id }).session(session);
+        if (payout && payout.status === 'held') {
+          payout.status = 'pending';
+          payout.notes = 'Booking is now fully paid; payout is ready for administrator review.';
+          await payout.save({ session });
+        }
+      }
       updatedBooking = booking;
     });
   } catch (error) {

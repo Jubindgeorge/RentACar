@@ -14,6 +14,7 @@ var usersRouter = require('./routes/users');
 var apiRouter = require('./routes/api');
 var agentsRouter = require('./routes/agents');
 var driversRouter = require('./routes/drivers');
+var lendersRouter = require('./routes/lenders');
 var adminAccessRouter = require('./routes/adminAccess');
 
 var app = express();
@@ -89,6 +90,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api', apiRouter);
 app.use('/api/agents', agentsRouter);
 app.use('/api/drivers', driversRouter);
+app.use('/api/lenders', lendersRouter);
 app.use('/api/admin/access', adminAccessRouter);
 app.use('/', indexRouter);
 app.use('/users', usersRouter);

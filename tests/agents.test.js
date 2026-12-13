@@ -349,7 +349,7 @@ test('agent commissions cannot be approved or paid before the completed booking 
 
 test('fixed agent commission is capped at the completed booking value', () => {
   const source = require('fs').readFileSync(require.resolve('../routes/api'), 'utf8');
-  assert.match(source, /Math\.min\(agent\.commissionValue, booking\.totalPrice\)/);
+  assert.match(source, /Math\.min\(agent\.commissionValue, commissionBasis\)/);
 });
 
 

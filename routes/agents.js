@@ -95,7 +95,7 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  if(!mongoose.isValidObjectId(carId))return res.status(400).json({error:'Invalid vehicle.'});
  const start=new Date(pickupAt),end=new Date(dropoffAt);
  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start<new Date()||end<=start)return res.status(400).json({error:'Choose a future pickup and a later return.'});
- const car=await Car.findOne({_id:carId,available:true});
+ const car=await Car.findOne({_id:carId,available:true,$or:[{approvalStatus:'approved'},{approvalStatus:{$exists:false}}]});
  if(!car)return res.status(404).json({error:'Vehicle is not available.'});
  const days=Math.max(1,Math.ceil((end-start)/86400000));
  const validPlan=['daily','weekly','monthly'].includes(plan)?plan:'daily';
@@ -108,7 +108,7 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  const customerClaimTokenHash=crypto.createHash('sha256').update(customerClaimToken).digest('hex');
  let booking;
  try {
-  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,customerClaimTokenHash,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
+  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,lender:car.owner||null,lenderApprovalStatus:car.owner?'pending':'not_required',customerClaimTokenHash,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
  } catch(error) {
   if(error.code==='BOOKING_CONFLICT')return res.status(409).json({error:error.message});
   if(error.code==='VEHICLE_UNAVAILABLE')return res.status(404).json({error:error.message});
