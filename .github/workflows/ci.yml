@@ -62,12 +62,15 @@ jobs:
           python - <<'PY'
           import re
           from pathlib import Path
-          for source, target in [('views/user/fleet.hbs', '/tmp/fleet-inline.js'), ('views/admin/dashboard.hbs', '/tmp/admin-inline.js'), ('views/agent/login.hbs', '/tmp/agent-login-inline.js'), ('views/agent/dashboard.hbs', '/tmp/agent-dashboard-inline.js'), ('views/admin/login.hbs', '/tmp/admin-login-inline.js'), ('views/admin/setup.hbs', '/tmp/admin-setup-inline.js'), ('views/user/account.hbs', '/tmp/account-inline.js'), ('views/user/taxi.hbs', '/tmp/taxi-inline.js'), ('views/driver/login.hbs', '/tmp/driver-login-inline.js'), ('views/driver/dashboard.hbs', '/tmp/driver-dashboard-inline.js'), ('views/admin/roles.hbs', '/tmp/admin-roles-inline.js')]:
+          for source, target in [('views/user/fleet.hbs', '/tmp/fleet-inline.js'), ('views/lender/login.hbs', '/tmp/lender-login-inline.js'), ('views/lender/dashboard.hbs', '/tmp/lender-dashboard-inline.js'), ('views/admin/lenders.hbs', '/tmp/admin-lenders-inline.js'), ('views/admin/dashboard.hbs', '/tmp/admin-inline.js'), ('views/agent/login.hbs', '/tmp/agent-login-inline.js'), ('views/agent/dashboard.hbs', '/tmp/agent-dashboard-inline.js'), ('views/admin/login.hbs', '/tmp/admin-login-inline.js'), ('views/admin/setup.hbs', '/tmp/admin-setup-inline.js'), ('views/user/account.hbs', '/tmp/account-inline.js'), ('views/user/taxi.hbs', '/tmp/taxi-inline.js'), ('views/driver/login.hbs', '/tmp/driver-login-inline.js'), ('views/driver/dashboard.hbs', '/tmp/driver-dashboard-inline.js'), ('views/admin/roles.hbs', '/tmp/admin-roles-inline.js')]:
               html = Path(source).read_text()
               scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
               Path(target).write_text('\n'.join(scripts))
           PY
           node --check /tmp/fleet-inline.js
+          node --check /tmp/lender-login-inline.js
+          node --check /tmp/lender-dashboard-inline.js
+          node --check /tmp/admin-lenders-inline.js
           node --check /tmp/admin-inline.js
           node --check /tmp/agent-login-inline.js
           node --check /tmp/agent-dashboard-inline.js
