@@ -8,7 +8,8 @@ test('customer registration and sign-in routes support JSON responses without re
   assert.ok(paths.includes('/register'));
   assert.ok(paths.includes('/loginin'));
   const source = fs.readFileSync(require.resolve('../routes/users'), 'utf8');
-  assert.match(source, /req\.accepts\('json'\)/);
+  assert.match(source, /req\.get\('accept'\)/);
+  assert.match(source, /application\/json/);
   assert.match(source, /Account created\./);
   assert.match(source, /Signed in\./);
   assert.match(source, /authResponse\(req, res, 401/);
