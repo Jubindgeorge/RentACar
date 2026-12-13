@@ -1,7 +1,7 @@
 (() => {
   const esc = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const roleNames = {admin:'Administrator',customer:'Customer',agent:'Rental Agent',driver:'Driver',lender:'Car Lender'};
-  const initials = name => String(name || 'D').trim().split(/\\s+/).slice(0,2).map(part => part[0] || '').join('').toUpperCase();
+  const initials = name => String(name || 'D').trim().split(/\s+/).slice(0,2).map(part => part[0] || '').join('').toUpperCase();
   async function init() {
     const slots = document.querySelectorAll('[data-dg-user-label]');
     try {
