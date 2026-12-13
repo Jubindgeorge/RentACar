@@ -279,6 +279,166 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     });
     assert.equal(customerRegistration.status, 302, customerRegistration.raw);
     assert.ok(customerRegistration.cookie, 'customer registration must establish a session');
+
+    const lenderEmail = 'lender-' + suffix + '@example.test';
+    const lenderRegistration = await request('/api/lenders/register', {
+      method: 'POST',
+      json: {
+        fullName: 'CI Vehicle Owner',
+        email: lenderEmail,
+        phone: '0500000002',
+        password: 'DriveGo-Lender-2026!',
+        accountType: 'individual'
+      }
+    });
+    assert.equal(lenderRegistration.status, 201, lenderRegistration.raw);
+    assert.ok(lenderRegistration.cookie, 'lender registration must establish a lender session');
+    const lenderRecord = await require('../Models/lenderModel').findOne({ email: lenderEmail }).lean();
+    const pdfBytes = Buffer.from('%PDF-1.4\\nDriveGo CI verification document');
+    const pdfDataUrl = 'data:application/pdf;base64,' + pdfBytes.toString('base64');
+    const identityDocument = await request('/api/lenders/documents', {
+      method: 'POST',
+      cookie: lenderRegistration.cookie,
+      json: { purpose: 'identity', fileName: 'identity.pdf', dataUrl: pdfDataUrl }
+    });
+    assert.equal(identityDocument.status, 201, identityDocument.raw);
+    const approveLender = await request('/api/lenders/admin/' + lenderRecord._id, {
+      method: 'PATCH',
+      cookie: admin.cookie,
+      json: { verificationStatus: 'approved', platformFeePercent: 20 }
+    });
+    assert.equal(approveLender.status, 200, approveLender.raw);
+    const lenderDashboard = await request('/lender/dashboard', { cookie: lenderRegistration.cookie });
+    assert.equal(lenderDashboard.status, 200, lenderDashboard.raw.slice(0, 300));
+    const lenderAdminPage = await request('/admin/lenders', { cookie: admin.cookie });
+    assert.equal(lenderAdminPage.status, 200, lenderAdminPage.raw.slice(0, 300));
+
+    const lenderCar = await request('/api/lenders/cars', {
+      method: 'POST',
+      cookie: lenderRegistration.cookie,
+      json: {
+        name: 'CI Lender Sedan ' + suffix,
+        brand: 'DriveGo',
+        model: 'Owner Fleet',
+        year: 2025,
+        dailyRate: 150,
+        currency: 'AED',
+        pickupLocation: 'Sharjah',
+        seats: 5
+      }
+    });
+    assert.equal(lenderCar.status, 201, lenderCar.raw);
+    assert.equal(lenderCar.data.car.approvalStatus, 'pending');
+    assert.equal(lenderCar.data.car.available, false);
+    const registrationDocument = await request('/api/lenders/documents', {
+      method: 'POST', cookie: lenderRegistration.cookie,
+      json: { purpose: 'vehicle_registration', carId: lenderCar.data.car._id, fileName: 'registration.pdf', dataUrl: pdfDataUrl }
+    });
+    assert.equal(registrationDocument.status, 201, registrationDocument.raw);
+    const insuranceDocument = await request('/api/lenders/documents', {
+      method: 'POST', cookie: lenderRegistration.cookie,
+      json: { purpose: 'vehicle_insurance', carId: lenderCar.data.car._id, fileName: 'insurance.pdf', dataUrl: pdfDataUrl }
+    });
+    assert.equal(insuranceDocument.status, 201, insuranceDocument.raw);
+    const approveLenderCar = await request('/api/lenders/admin/cars/' + lenderCar.data.car._id + '/review', {
+      method: 'PATCH', cookie: admin.cookie, json: { approvalStatus: 'approved' }
+    });
+    assert.equal(approveLenderCar.status, 200, approveLenderCar.raw);
+    const publicFleet = await request('/api/cars');
+    assert.ok(publicFleet.data.cars.some(item => String(item._id) === String(lenderCar.data.car._id)));
+
+    const lenderDocumentView = await request('/api/lenders/documents/' + identityDocument.data.document._id, { cookie: lenderRegistration.cookie });
+    assert.equal(lenderDocumentView.status, 200, lenderDocumentView.raw);
+    const otherLenderEmail = 'other-lender-' + suffix + '@example.test';
+    const otherLender = await request('/api/lenders/register', {
+      method: 'POST',
+      json: { fullName: 'CI Other Owner', email: otherLenderEmail, phone: '0500000003', password: 'DriveGo-Other-Lender-2026!' }
+    });
+    assert.equal(otherLender.status, 201, otherLender.raw);
+    const otherLenderDocument = await request('/api/lenders/documents/' + identityDocument.data.document._id, { cookie: otherLender.cookie });
+    assert.equal(otherLenderDocument.status, 404, otherLenderDocument.raw);
+    const adminDocumentView = await request('/api/lenders/admin/documents/' + identityDocument.data.document._id, { cookie: admin.cookie });
+    assert.equal(adminDocumentView.status, 200, adminDocumentView.raw);
+
+    const lenderPickupAt = new Date(Date.now() + 96 * 60 * 60 * 1000);
+    const lenderDropoffAt = new Date(lenderPickupAt.getTime() + 24 * 60 * 60 * 1000);
+    const lenderBooking = await request('/api/bookings', {
+      method: 'POST', cookie: customerRegistration.cookie,
+      json: {
+        carId: lenderCar.data.car._id,
+        customerPhone: '0500000000',
+        pickupLocation: 'Sharjah',
+        dropoffLocation: 'Dubai',
+        pickupAt: lenderPickupAt.toISOString(),
+        dropoffAt: lenderDropoffAt.toISOString(),
+        plan: 'daily'
+      }
+    });
+    assert.equal(lenderBooking.status, 201, lenderBooking.raw);
+    assert.equal(lenderBooking.data.booking.lenderApprovalStatus, 'pending');
+    const foreignDecision = await request('/api/lenders/bookings/' + lenderBooking.data.booking._id + '/decision', {
+      method: 'POST', cookie: otherLender.cookie, json: { decision: 'accept' }
+    });
+    assert.equal(foreignDecision.status, 404, foreignDecision.raw);
+    const lenderDecision = await request('/api/lenders/bookings/' + lenderBooking.data.booking._id + '/decision', {
+      method: 'POST', cookie: lenderRegistration.cookie, json: { decision: 'accept' }
+    });
+    assert.equal(lenderDecision.status, 200, lenderDecision.raw);
+    assert.equal(lenderDecision.data.booking.status, 'confirmed');
+
+    const lenderPayment = await request('/api/admin/bookings/' + lenderBooking.data.booking._id + '/payments', {
+      method: 'POST', cookie: admin.cookie, json: { amount: 150, method: 'cash', reference: 'CI-LENDER-PAYMENT' }
+    });
+    assert.equal(lenderPayment.status, 201, lenderPayment.raw);
+    for (const status of ['active','completed']) {
+      const update = await request('/api/admin/bookings/' + lenderBooking.data.booking._id + '/status', {
+        method: 'PATCH', cookie: admin.cookie, json: { status }
+      });
+      assert.equal(update.status, 200, update.raw);
+    }
+    let lenderPayout = await require('../Models/lenderPayoutModel').findOne({ booking: lenderBooking.data.booking._id }).lean();
+    assert.ok(lenderPayout, 'completed lender booking must create a payout ledger entry');
+    assert.equal(lenderPayout.platformFeeAmount, 30);
+    assert.equal(lenderPayout.payoutAmount, 120);
+    assert.equal(lenderPayout.status, 'pending');
+    const approvePayout = await request('/api/lenders/admin/payouts/' + lenderPayout._id + '/status', {
+      method: 'PATCH', cookie: admin.cookie, json: { status: 'approved' }
+    });
+    assert.equal(approvePayout.status, 200, approvePayout.raw);
+    const markPayoutPaid = await request('/api/lenders/admin/payouts/' + lenderPayout._id + '/status', {
+      method: 'PATCH', cookie: admin.cookie, json: { status: 'paid' }
+    });
+    assert.equal(markPayoutPaid.status, 200, markPayoutPaid.raw);
+    const refundAfterPayout = await request('/api/admin/payments/' + lenderPayment.data.payment._id + '/refund', {
+      method: 'POST', cookie: admin.cookie, json: { amount: 10, reason: 'CI refund after lender payout' }
+    });
+    assert.equal(refundAfterPayout.status, 409, refundAfterPayout.raw);
+
+    const overridePickup = new Date(lenderDropoffAt.getTime() + 48 * 60 * 60 * 1000);
+    const overrideBooking = await request('/api/bookings', {
+      method: 'POST', cookie: customerRegistration.cookie,
+      json: {
+        carId: lenderCar.data.car._id,
+        customerPhone: '0500000000',
+        pickupLocation: 'Sharjah',
+        dropoffLocation: 'Dubai',
+        pickupAt: overridePickup.toISOString(),
+        dropoffAt: new Date(overridePickup.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+        plan: 'daily'
+      }
+    });
+    assert.equal(overrideBooking.status, 201, overrideBooking.raw);
+    const missingOverride = await request('/api/admin/bookings/' + overrideBooking.data.booking._id + '/status', {
+      method: 'PATCH', cookie: admin.cookie, json: { status: 'confirmed' }
+    });
+    assert.equal(missingOverride.status, 409, missingOverride.raw);
+    const adminOverride = await request('/api/admin/bookings/' + overrideBooking.data.booking._id + '/status', {
+      method: 'PATCH', cookie: admin.cookie,
+      json: { status: 'confirmed', overrideLenderApproval: true, overrideReason: 'Owner did not respond before the booking deadline.' }
+    });
+    assert.equal(adminOverride.status, 200, adminOverride.raw);
+    assert.equal(adminOverride.data.booking.lenderApprovalStatus, 'approved');
+
     const customerAdminAccess = await request('/api/admin/cars', { cookie: customerRegistration.cookie });
     assert.equal(customerAdminAccess.status, 401, customerAdminAccess.raw);
 
