@@ -283,6 +283,13 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     assert.equal(customerRegistration.status, 200, customerRegistration.raw);
     assert.equal(customerRegistration.data.redirect, '/fleet');
     assert.ok(customerRegistration.cookie, 'customer registration must establish a session');
+    const htmlFallback = await request('/users/register', {
+      method: 'POST',
+      headers: { accept: 'text/html' },
+      form: { fullname: 'CI Customer', email: customerEmail, password: 'DriveGo-Customer-2026!' }
+    });
+    assert.equal(htmlFallback.status, 409, htmlFallback.raw);
+    assert.match(htmlFallback.raw, /already exists/);
 
     const lenderEmail = 'lender-' + suffix + '@example.test';
     const lenderRegistration = await request('/api/lenders/register', {
