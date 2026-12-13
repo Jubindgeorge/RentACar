@@ -95,25 +95,32 @@ router.post('/documents',requireLender,asyncRoute(async(req,res)=>{
   res.status(201).json({message:'Document uploaded for verification.',document:lender.documents[lender.documents.length-1]});
 }));
 
-router.get('/documents/:id',asyncRoute(async(req,res)=>{
-  if(!mongoose.isValidObjectId(req.params.id))return res.status(404).end();
-  let lender;
-  if(req.session&&req.session.role==='lender'&&req.session.lenderId)lender=await Lender.findOne({_id:req.session.lenderId,active:true});
-  else if(req.session&&req.session.role==='admin'&&req.session.adminId){await new Promise((resolve,reject)=>requireAdmin(req,res,error=>error?reject(error):resolve()));lender=await Lender.findOne({'documents._id':req.params.id});}
-  else return res.status(401).json({error:'Sign in required.'});
-  if(!lender)return res.status(404).end();
-  const doc=lender.documents.id(req.params.id);
+async function streamDocument(lender, documentId, res) {
+  const doc=lender.documents.id(documentId);
   if(!doc)return res.status(404).end();
   const bucket=documentBucket();
   const files=await bucket.find({_id:doc.fileId,'metadata.lenderId':lender._id.toString()}).limit(1).toArray();
   if(!files.length)return res.status(404).end();
   res.set('Content-Type',doc.contentType);
-  res.set('Content-Disposition','inline; filename="'+doc.fileName.replace(/["\\\r\n]/g,'_')+'"');
+  res.set('Content-Disposition','inline; filename="'+doc.fileName.replace(/["\\\\\\r\\n]/g,'_')+'"');
   res.set('Cache-Control','private, no-store');
   res.set('X-Content-Type-Options','nosniff');
   bucket.openDownloadStream(doc.fileId).on('error',()=>{if(!res.headersSent)res.status(404).end();else res.destroy();}).pipe(res);
+}
+
+router.get('/documents/:id',requireLender,asyncRoute(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id))return res.status(404).end();
+  const lender=await Lender.findOne({_id:req.session.lenderId,active:true,'documents._id':req.params.id});
+  if(!lender)return res.status(404).end();
+  await streamDocument(lender,req.params.id,res);
 }));
 
+router.get('/admin/documents/:id',requireAdmin,asyncRoute(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id))return res.status(404).end();
+  const lender=await Lender.findOne({'documents._id':req.params.id});
+  if(!lender)return res.status(404).end();
+  await streamDocument(lender,req.params.id,res);
+}));
 router.post('/cars',requireLender,asyncRoute(async(req,res)=>{
   if(req.lender.verificationStatus!=='approved')return res.status(403).json({error:'Your lender account must be verified before adding vehicles.'});
   const allowed=['name','brand','model','year','category','transmission','fuel','seats','dailyRate','currency','description','pickupLocation'];
