@@ -16,3 +16,13 @@ test('admin API permissions are mapped by operation', () => {
   ];
   for (const [req, expected] of cases) assert.equal(requireAdmin.requiredPermission(req), expected);
 });
+
+test('lender administration and payout actions use dedicated staff permissions',()=>{
+  const cases=[
+    [{baseUrl:'/api/lenders',path:'/admin',method:'GET'},'lenders.view'],
+    [{baseUrl:'/api/lenders',path:'/admin/123',method:'PATCH'},'lenders.manage'],
+    [{baseUrl:'/api/lenders',path:'/admin/payouts/123/status',method:'PATCH'},'payouts.manage'],
+    [{baseUrl:'/api/lenders',path:'/admin/documents/123',method:'GET'},'lenders.view']
+  ];
+  for(const [req,expected] of cases)assert.equal(requireAdmin.requiredPermission(req),expected);
+});
