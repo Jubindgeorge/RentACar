@@ -134,7 +134,7 @@ router.get('/car-images/:id', asyncRoute(async (req, res) => {
 }));
 
 router.get('/cars', asyncRoute(async (req, res) => {
-  const filter = { available: true };
+  const filter = { available: true, approvalStatus: 'approved' };
   if (req.query.category) filter.category = String(req.query.category).slice(0, 80);
   const cars = await Car.find(filter).sort({ createdAt: -1 }).lean();
   res.json({ cars });
@@ -142,7 +142,7 @@ router.get('/cars', asyncRoute(async (req, res) => {
 
 router.get('/cars/:id', asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid car ID.' });
-  const car = await Car.findOne({ _id: req.params.id, available: true }).lean();
+  const car = await Car.findOne({ _id: req.params.id, available: true, approvalStatus: 'approved' }).lean();
   if (!car) return res.status(404).json({ error: 'Car not found or unavailable.' });
   res.json({ car });
 }));
@@ -241,7 +241,8 @@ router.post('/bookings', asyncRoute(async (req, res) => {
   let booking;
   try {
     booking = await createBookingWithoutOverlap(car._id, start, end, {
-      locationAccessTokenHash, customerUser: req.session.userId, rentalPlan: requestedPlan,
+      locationAccessTokenHash, customerUser: req.session.userId, lender: car.owner || null,
+      lenderApprovalStatus: car.owner ? 'pending' : 'not_required', rentalPlan: requestedPlan,
       customerName: customer.fullname, customerEmail: customer.email,
       customerPhone: customerPhone.trim(), pickupLocation: pickupLocation.trim(),
       dropoffLocation: dropoffLocation.trim(), totalPrice
@@ -303,6 +304,25 @@ router.post('/my/bookings/:id/cancel', asyncRoute(async (req, res) => {
           commission: commission._id, fromStatus, toStatus: 'reversed',
           note: 'Automatically reversed because the customer cancelled the booking.'
         }], { session });
+      }
+
+      if (nextStatus === 'completed' && booking.lender) {
+        const Lender = require('../Models/lenderModel');
+        const LenderPayout = require('../Models/lenderPayoutModel');
+        const existingPayout = await LenderPayout.findOne({ booking: booking._id }).session(session);
+        if (!existingPayout) {
+          const lender = await Lender.findById(booking.lender).session(session);
+          if (lender) {
+            const grossAmount = Math.round(Number(booking.totalPrice) * 100) / 100;
+            const platformFeePercent = Number(lender.platformFeePercent || 0);
+            const platformFeeAmount = Math.round(grossAmount * platformFeePercent) / 100;
+            await LenderPayout.create([{
+              booking: booking._id, lender: lender._id, grossAmount, platformFeePercent,
+              platformFeeAmount, payoutAmount: Math.max(0, Math.round((grossAmount - platformFeeAmount) * 100) / 100),
+              currency: booking.currency, status: 'pending'
+            }], { session });
+          }
+        }
       }
     });
   } catch (error) {
@@ -444,6 +464,18 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
         throw error;
       }
 
+      if (nextStatus === 'confirmed' && booking.lender && booking.lenderApprovalStatus !== 'approved') {
+        const overrideReason = String(req.body.overrideReason || '').trim();
+        if (req.body.overrideLenderApproval !== true || overrideReason.length < 8) {
+          const error = new Error('This vehicle requires lender approval. Use an explicit administrator override with a reason of at least 8 characters.');
+          error.code = 'LENDER_APPROVAL_REQUIRED';
+          throw error;
+        }
+        booking.lenderApprovalStatus = 'approved';
+        booking.lenderDecisionAt = new Date();
+        booking.lenderDecisionNote = 'Administrator override: ' + overrideReason.slice(0, 260);
+      }
+
       if (booking.status !== nextStatus) {
         booking.status = nextStatus;
         await booking.save({ session });
@@ -487,7 +519,7 @@ router.patch('/admin/bookings/:id/status', requireAdmin, asyncRoute(async (req, 
     });
   } catch (error) {
     if (error.code === 'BOOKING_NOT_FOUND') return res.status(404).json({ error: error.message });
-    if (error.code === 'INVALID_BOOKING_TRANSITION') return res.status(409).json({ error: error.message });
+    if (['INVALID_BOOKING_TRANSITION','LENDER_APPROVAL_REQUIRED'].includes(error.code)) return res.status(409).json({ error: error.message });
     if (error.code === 11000) {
       commission = await require('../Models/commissionModel').findOne({ booking: req.params.id });
       if (!commission) throw error;
