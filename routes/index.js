@@ -34,6 +34,23 @@ router.get('/admin/dashboard', async (req, res, next) => {
 });
 router.get('/agent/login', (req, res) => res.render('agent/login'));
 router.get('/driver/login', (req, res) => res.render('driver/login'));
+router.get('/lender/login', (req, res) => res.render('lender/login'));
+router.get('/lender/dashboard', async (req, res, next) => {
+  if (!req.session || req.session.role !== 'lender' || !req.session.lenderId) return res.redirect('/lender/login');
+  try {
+    const active = await require('../Models/lenderModel').exists({ _id: req.session.lenderId, active: true });
+    if (!active) return res.redirect('/lender/login');
+    return res.render('lender/dashboard');
+  } catch (error) { return next(error); }
+});
+router.get('/admin/lenders', async (req, res, next) => {
+  if (!req.session || req.session.role !== 'admin' || req.session.adminAuthenticated !== true || !req.session.adminId) return res.redirect('/admin/login');
+  try {
+    const active = await require('../Models/adminModel').exists({ _id: req.session.adminId, active: true });
+    if (!active) return res.redirect('/admin/login');
+    return res.render('admin/lenders');
+  } catch (error) { return next(error); }
+});
 router.get('/driver/dashboard', async (req, res, next) => {
   if (!req.session || req.session.role !== 'driver' || !req.session.driverId) return res.redirect('/driver/login');
   try {
