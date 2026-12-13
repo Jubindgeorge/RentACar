@@ -25,7 +25,7 @@ Open `http://localhost:3000`. The API readiness endpoint is `/api/health`.
 
 Open `/admin/setup` once and create the first administrator using the configured bootstrap token. After the first admin exists, the setup page redirects to `/admin/login` and the API refuses additional bootstrap attempts. Remove `ADMIN_BOOTSTRAP_TOKEN` from the running environment after setup.
 
-Administrators can create rental agents and drivers. Agent accounts sign in at `/agent/login`; drivers sign in at `/driver/login`. Customers register/sign in through `/users/login`, browse `/fleet`, request a taxi at `/taxi`, and view their account at `/account`.
+Administrators can create rental agents and drivers, and manage lender applications and vehicle approvals. Agent accounts sign in at `/agent/login`; drivers sign in at `/driver/login`; car lenders apply/sign in at `/lender/login` and manage their vehicles at `/lender/dashboard`. Customers register/sign in through `/users/login`, browse `/fleet`, request a taxi at `/taxi`, and view their account at `/account`.
 
 ## Operational notes
 
