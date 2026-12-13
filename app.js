@@ -6,6 +6,8 @@ var session = require('express-session');
 var MongoSessionStore = require('./middleware/mongoSessionStore');
 var csrfOriginGuard = require('./middleware/csrfOriginGuard');
 var crypto = require('crypto');
+var mongoose = require('mongoose');
+var createServiceHealthHandler = require('./middleware/serviceHealth');
 var logger = require('morgan');
 var Handlebars = require('handlebars');
 var con = require('./config/config');
@@ -60,6 +62,10 @@ app.use(express.json({ limit: '6mb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(cookieParser());
 
+// Public assets and health probes must remain available during database outages.
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0 }));
+app.get(['/health', '/api/health'], createServiceHealthHandler(mongoose.connection));
+
 // Start connecting as the app instance is initialized. The request gate below
 // also awaits/retries this connection before any Mongo-backed session operation.
 app.locals.databaseReady = con();
@@ -85,7 +91,6 @@ app.use(session({
   cookie: { httpOnly: true, sameSite: 'lax', secure: 'auto', maxAge: 7 * 24 * 60 * 60 * 1000 }
 }));
 app.use(csrfOriginGuard);
-app.use(express.static(path.join(__dirname, 'public')));
 
 app.use('/api', apiRouter);
 app.use('/api/agents', agentsRouter);
