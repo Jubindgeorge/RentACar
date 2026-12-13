@@ -12,6 +12,11 @@ test('Kerala launch defaults new financial records to INR without rewriting stor
   for (const Model of [Car, Booking, Commission, LenderPayout, TaxiRide]) {
     assert.equal(Model.schema.path('currency').defaultValue, 'INR', Model.modelName + ' currency default');
   }
+  assert.equal(Car.schema.path('pickupLocation').defaultValue, 'Kerala');
+});
+
+test('
+  }
 });
 
 test('public homepage and fleet fallback identify Kerala and INR, not UAE defaults', () => {
