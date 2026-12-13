@@ -4,6 +4,7 @@ function requiredPermission(req) {
   const method = req.method.toUpperCase();
   const path = req.baseUrl + req.path;
   if (path.startsWith('/api/admin/access/')) return 'access.manage';
+  if (path.startsWith('/api/lenders/admin/documents/')) return 'lenders.view';
   if (path.startsWith('/api/lenders/documents/')) return 'lenders.view';
   if (path === '/api/lenders/admin') return method === 'GET' ? 'lenders.view' : 'lenders.manage';
   if (path.startsWith('/api/lenders/admin/payouts/')) return 'payouts.manage';
