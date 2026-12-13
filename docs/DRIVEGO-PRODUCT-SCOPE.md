@@ -3,7 +3,7 @@
 > Working brand only. Replace with approved company name, logo and domain before public launch. This project is independent of DAR ERP.
 
 ## Product vision
-A multi-branch car-rental and taxi operation with four coordinated portals: customer, rental agent, driver/operator, and administrator. Build reliability and financial controls before adding optional growth features.
+A multi-branch car-rental and taxi operation with five coordinated portals: customer, rental agent, car lender, driver/operator, and administrator. Build reliability and financial controls before adding optional growth features.
 
 ## Product modules and scope
 
@@ -37,6 +37,14 @@ A multi-branch car-rental and taxi operation with four coordinated portals: cust
 - Vehicle handover checklist, mileage, fuel, incident/damage reporting.
 - Trip fare and driver earnings records.
 - Emergency/incident escalation.
+
+### Car lender portal
+- Individual/company lender registration with generated Lender ID and verification status.
+- Identity and business-document upload with owner-scoped document access.
+- Add vehicles using saved brand/model/category/location suggestions, with custom values allowed.
+- Owner-only vehicle, booking-request and availability management.
+- Accept/decline owner booking requests and track payout ledger entries.
+- Admin review of lender accounts, documents, vehicle listings, platform fees and payout status.
 
 ### Admin portal
 - Multi-branch setup, branch-specific fleet, staff and operating hours.
@@ -116,7 +124,7 @@ A multi-branch car-rental and taxi operation with four coordinated portals: cust
 - [ ] Promote only from a reviewed, green, mergeable PR; deploy after explicit owner approval.
 
 ## Current implementation baseline
-The feature branch now contains customer registration/sign-in with bcrypt and MongoDB-backed sessions; custom staff roles with server-enforced module permissions, staff account creation and role assignment;  admin bootstrap and active-account checks; agent and driver portals; one-time customer claim for agent-created bookings; transactional reservation conflict protection; booking status transitions; payment/refund ledger tracking; commission eligibility and payout controls; taxi requests and driver dispatch; baseline browser security headers; and a lockfile-based Node 20.20+ build. GitHub Actions runs npm ci, a high-severity dependency audit, unit/source tests, JavaScript checks, and MongoDB 7 replica-set tests. The HTTP integration suite exercises the customer → agent booking → customer claim → admin completion/payment → commission approval/payout → taxi dispatch → driver trip-completion flow. This is not production readiness: full browser/accessibility QA, independent security review, backup/restore testing, endpoint-by-endpoint authorization review, real payment/email/WhatsApp providers, document storage and business/legal approvals remain unverified.
+The deployed main branch now contains customer registration/sign-in with bcrypt and MongoDB-backed sessions; custom staff roles with server-enforced module permissions, staff account creation and role assignment; admin bootstrap and active-account checks; agent, driver and car-lender portals; lender document review and owner-scoped vehicle listings; saved vehicle brand/model suggestions; one-time customer claim for agent-created bookings; transactional reservation conflict protection; booking status transitions; payment/refund ledger tracking; commission eligibility and payout controls; taxi requests and driver dispatch; database-independent health probes and static-asset resilience; baseline browser security headers; and lockfile-based reproducible Node builds. GitHub Actions runs npm ci, a high-severity dependency audit, unit/source tests, JavaScript checks, and MongoDB 7 replica-set tests. The HTTP integration suite exercises the customer → agent booking → customer claim → admin completion/payment → commission approval/payout → taxi dispatch → driver trip-completion flow. The production deployment is an engineering release, not approval to accept live customer payments or represent all planned operations as complete. Full browser/accessibility QA, independent security review, backup/restore testing, endpoint-by-endpoint authorization review, customer identity-document workflows, real payment/email/WhatsApp providers, multi-branch operations and business/legal approvals remain unverified.
 
 ## Non-negotiable business rules
 1. All booking availability checks are server-side and atomic across customer and agent channels.
