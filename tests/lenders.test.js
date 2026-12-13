@@ -31,7 +31,7 @@ test('lender payout ledger is unique per booking and has controlled payout trans
 
 test('lender APIs expose registration, document upload, owner-scoped bookings and admin review',()=>{
   const paths=lenders.stack.filter(x=>x.route).map(x=>x.route.path);
-  for(const path of ['/register','/login','/me','/documents','/cars','/bookings/:id/decision','/admin','/admin/:id','/admin/cars/:id/review','/admin/payouts/:id/status'])assert.ok(paths.includes(path),path);
+  for(const path of ['/register','/login','/me','/documents','/cars','/cars/:id','/bookings/:id/decision','/admin','/admin/:id','/admin/cars/:id/review','/admin/payouts/:id/status'])assert.ok(paths.includes(path),path);
 });
 
 test('lender booking decisions are owner-scoped and atomically transition pending requests',()=>{
