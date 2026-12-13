@@ -23,7 +23,7 @@ function establishSession(req, lender) {
     if(error)return reject(error);
     req.session.role='lender';
     req.session.lenderId=lender._id.toString();
-    req.session.lenderCode=lender.lenderId;
+    req.session.lenderCode=lender.lenderId; req.session.lenderEmail=lender.email;
     req.session.lenderName=lender.fullName;
     req.session.save(saveError=>saveError?reject(saveError):resolve());
   }));

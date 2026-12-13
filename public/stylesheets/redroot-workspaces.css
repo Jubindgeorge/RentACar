@@ -1,0 +1,32 @@
+/* DriveGo /redroot workspace system — shared by all authenticated role dashboards */
+:root{--dg-ink:#142238;--dg-navy:#142b49;--dg-gold:#d8b878;--dg-paper:#f3f6fa;--dg-line:#e3e9f0;--dg-muted:#718096;--dg-shadow:0 16px 42px rgba(20,43,73,.07)}
+*{box-sizing:border-box}
+html{background:var(--dg-paper)}
+body{color:var(--dg-ink)!important;background:radial-gradient(ellipse at 88% 0,#e6edf7 0,transparent 38%),linear-gradient(180deg,#f7f9fc 0,var(--dg-paper) 100%)!important;font-family:'DM Sans',Arial,sans-serif!important;-webkit-font-smoothing:antialiased}
+a{color:#31577e}
+.wrap,main{max-width:1200px!important}
+.wrap{margin:28px auto!important}
+header,.top,.account-head{border:1px solid var(--dg-line)!important;border-radius:22px!important;background:rgba(255,255,255,.94)!important;color:var(--dg-ink)!important;box-shadow:var(--dg-shadow)!important}
+header h1,.top h1,.account-head h1{color:var(--dg-ink)!important;letter-spacing:-1.2px!important}
+header h1:before{background:linear-gradient(145deg,#e2c993,#b58c4d)!important;color:var(--dg-navy)!important;border-radius:11px!important}
+header a,.top a,.account-head a{color:var(--dg-navy)}
+.panel{background:rgba(255,255,255,.97)!important;border:1px solid var(--dg-line)!important;border-radius:20px!important;box-shadow:var(--dg-shadow)!important;padding:22px!important;transition:box-shadow .18s,border-color .18s}
+.panel:hover{border-color:#d3deeb!important;box-shadow:0 20px 48px rgba(20,43,73,.09)!important}
+.panel h2{color:var(--dg-ink)!important;letter-spacing:-.65px!important}
+.stat,.item,.ride{background:linear-gradient(145deg,#fff,#f8fafd)!important;border:1px solid var(--dg-line)!important;border-radius:16px!important;color:var(--dg-ink)!important;overflow-wrap:anywhere}
+.stat strong,.item strong{color:var(--dg-navy)}
+.item h3{color:var(--dg-ink)}
+.muted{color:var(--dg-muted)!important}
+label{color:#526177!important;font-weight:800}
+input,select,textarea{background:#fff!important;border:1px solid #dce4ee!important;border-radius:11px!important;color:var(--dg-ink)!important;min-height:45px;transition:border-color .18s,box-shadow .18s}
+input:focus,select:focus,textarea:focus{outline:0!important;border-color:#b8955c!important;box-shadow:0 0 0 3px rgba(216,184,120,.22)!important}
+button{background:linear-gradient(120deg,#172f50,#23486d)!important;border:1px solid #172f50!important;border-radius:12px!important;color:#fff!important;min-height:44px;padding:11px 17px!important;font-weight:800!important;box-shadow:0 7px 16px rgba(23,47,80,.13);transition:transform .16s,filter .16s,box-shadow .16s}
+button:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 10px 20px rgba(23,47,80,.18)}
+button.secondary{background:#f1f5f9!important;border-color:#dce4ee!important;color:var(--dg-ink)!important;box-shadow:none}
+button.danger{background:#fff1f0!important;border-color:#f0cfcb!important;color:#a62d2d!important;box-shadow:none}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d8b878!important;outline-offset:3px}
+.cards,.grid,.stats{gap:14px!important}
+.item,.ride{transition:transform .18s,box-shadow .18s}
+.item:hover,.ride:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(20,43,73,.08)!important}
+.status,.notice{border-radius:12px}
+@media(max-width:650px){.wrap{margin:16px auto!important;padding-left:12px!important;padding-right:12px!important}header,.top,.account-head{padding:16px!important;border-radius:17px!important}header h1,.top h1,.account-head h1{font-size:24px!important}.panel{padding:16px!important;border-radius:16px!important}.stats,.cards,.grid{grid-template-columns:1fr!important;gap:10px!important}button{max-width:100%}}

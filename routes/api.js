@@ -7,7 +7,25 @@ const requireAdmin = require('../middleware/requireAdmin');
 const createBookingWithoutOverlap = require('../services/createBookingWithoutOverlap');
 const loginRateLimit = require('../middleware/loginRateLimit');
 
+
 const router = express.Router();
+
+// Minimal identity for the signed-in navigation; populated only by successful authentication.
+router.get('/session/me', (req, res) => {
+  const s = req.session || {};
+  const role = String(s.role || (s.userId ? 'customer' : ''));
+  const identities = {
+    admin: { name: s.adminName, email: s.adminEmail, href: '/admin/dashboard', logout: '/api/admin/auth/logout' },
+    agent: { name: s.agentName, email: s.agentEmail, href: '/agent/dashboard', logout: '/api/agents/logout' },
+    driver: { name: s.driverName, email: s.driverEmail, href: '/driver/dashboard', logout: '/api/drivers/logout' },
+    lender: { name: s.lenderName, email: s.lenderEmail, href: '/lender/dashboard', logout: '/api/lenders/logout' },
+    customer: { name: s.userName, email: s.userEmail, href: '/account', logout: '/users/logout' }
+  };
+  const identity = identities[role];
+  res.set('Cache-Control', 'no-store');
+  if (!identity || !identity.name) return res.json({ authenticated: false });
+  res.json({ authenticated: true, role, ...identity });
+});
 
 const { GridFSBucket, ObjectId } = require('mongodb');
 const VEHICLE_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
@@ -81,6 +99,8 @@ router.post('/admin/auth/bootstrap', loginRateLimit, asyncRoute(async (req, res)
   await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
   req.session.role = 'admin';
   req.session.adminId = admin._id.toString();
+  req.session.adminName = admin.fullName;
+  req.session.adminEmail = admin.email;
   req.session.adminAuthenticated = true;
   await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
   res.status(201).json({ message: 'Administrator account created.', admin: { fullName, email } });
@@ -109,6 +129,8 @@ router.post('/admin/auth/login', loginRateLimit, asyncRoute(async (req, res) => 
   await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
   req.session.role = 'admin';
   req.session.adminId = admin._id.toString();
+  req.session.adminName = admin.fullName;
+  req.session.adminEmail = admin.email;
   req.session.adminAuthenticated = true;
   await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
   res.json({ message: 'Administrator signed in.', admin: { fullName: admin.fullName, email: admin.email } });
