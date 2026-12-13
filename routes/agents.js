@@ -93,7 +93,7 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  const required=[carId,customerName,customerEmail,customerPhone,pickupLocation,dropoffLocation,pickupAt,dropoffAt];
  if(!required.every(v=>typeof v==='string'&&v.trim()))return res.status(400).json({error:'Complete all customer, vehicle and rental details.'});
  const normalizedEmail=customerEmail.trim().toLowerCase();
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)||normalizedEmail.length>254)return res.status(400).json({error:'Enter a valid customer email address so the customer can claim this booking.'});
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)||normalizedEmail.length>254)return res.status(400).json({error:'Enter a valid customer email address so the customer can claim this booking.'});
  if(customerName.trim().length>120||customerPhone.trim().length>40||pickupLocation.trim().length>200||dropoffLocation.trim().length>200)return res.status(400).json({error:'Customer name, phone or pickup/drop-off details exceed the allowed length.'});
  if(!mongoose.isValidObjectId(carId))return res.status(400).json({error:'Invalid vehicle.'});
  const start=new Date(pickupAt),end=new Date(dropoffAt);
