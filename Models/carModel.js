@@ -12,6 +12,8 @@ const carSchema = new mongoose.Schema({
   dailyRate: { type: Number, required: true, min: 0 },
   currency: { type: String, default: 'AED', uppercase: true, minlength: 3, maxlength: 3 },
   imageUrl: { type: String, default: '' },
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'Lender', default: null, index: true },
+  approvalStatus: { type: String, enum: ['pending','approved','rejected','suspended'], default: 'approved', index: true },
   description: { type: String, default: '', maxlength: 2000 },
   pickupLocation: { type: String, default: 'Abu Dhabi' },
   available: { type: Boolean, default: true },
