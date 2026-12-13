@@ -53,7 +53,7 @@ header strong:before{content:"D";display:grid;place-items:center;width:35px;heig
 .booking label{font-size:12px!important}
 .booking input,.booking select{background:#fff!important}
 @media(max-width:650px){.hero{padding:36px 16px 23px!important}.hero:before{inset:6px 8px 0;border-radius:20px}.hero:after{right:20px;bottom:12px;font-size:20px}.hero h1{font-size:39px!important;letter-spacing:-2.4px!important}.fleet-chips{gap:7px!important}.fleet-chip{padding:9px 13px!important}#fleetCount{width:100%;margin-left:0;padding-left:3px}.card img{height:205px!important}.fleet-filter{min-width:0}}
-</style></head><body>
+</style><link rel="stylesheet" href="/stylesheets/redroot-nav.css?v=20261213"></head><body>
 <header><strong>DriveGo</strong><nav><a href="/">Home</a><a href="/account">My account</a><a href="/taxi">Book a taxi</a><a href="/fleet">Browse cars</a><a href="/users/login">Sign in</a></nav></header>
 <section class="hero"><h1>Every journey deserves a better drive.</h1><p class="muted">Discover your next ride with transparent daily rates, easy booking and a fleet built around your plans.</p></section>
 <section class="fleet-tools" aria-label="Find a rental car"><div class="fleet-search-panel"><label class="fleet-search"><span aria-hidden="true">⌕</span><input id="fleetSearch" type="search" placeholder="Search by car name, brand or model" aria-label="Search cars"></label><select id="fleetSort" class="fleet-filter" aria-label="Sort cars"><option value="recommended">Recommended</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></div><div class="fleet-chips" aria-label="Filter by category"><button class="fleet-chip active" type="button" data-category="all">All cars</button><button class="fleet-chip" type="button" data-category="economy">Economy</button><button class="fleet-chip" type="button" data-category="suv">SUV</button><button class="fleet-chip" type="button" data-category="luxury">Luxury</button></div><span id="fleetCount" aria-live="polite">Loading cars…</span></section>
@@ -105,4 +105,4 @@ header strong:before{content:"D";display:grid;place-items:center;width:35px;heig
   });
  }catch(e){target.innerHTML='<div class="empty"><h2>Cars are temporarily unavailable</h2><p class="muted">Please try again shortly.</p></div>';notice.textContent=e.message;}
 })();
-</script></body></html>
+</script><script src="/javascripts/redroot-nav.js?v=20261213" defer></script></body></html>
