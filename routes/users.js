@@ -87,7 +87,7 @@ router.post('/loginin', loginRateLimit, async (req, res, next) => {
         await user.save();
       }
     }
-    if (!valid) { await recordActivity(req, 'login_failed', email, user._id); return res.status(401).send('Email or password is incorrect.'); }
+    if (!valid) { await recordActivity(req, 'login_failed', email, user._id); return authResponse(req, res, 401, 'Email or password is incorrect.'); }
     await establishUserSession(req, user, email);
     await recordActivity(req, 'login_success', email, user._id);
     return authResponse(req, res, 200, 'Signed in.', '/fleet');
