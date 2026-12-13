@@ -12,12 +12,12 @@ A multi-branch car-rental and taxi operation with five coordinated portals: cust
 - Search/filter fleet by branch, dates, category, seats, transmission, fuel and price.
 - Daily, weekly and monthly plans with transparent total-price breakdown.
 - Booking request, availability, booking status, extension and early-return requests.
-- Customer document upload for driving licence, Emirates ID/passport where legally required, with expiry tracking and restricted access.
+- Customer document upload for driving licence, government-issued identity documents as required by the approved Indian/Kerala operating process, with expiry tracking and restricted access.
 - Digital rental agreement, consent and signature capture.
 - Vehicle pickup/return checklist, mileage/fuel, condition photos and damage acknowledgement.
 - Security-deposit records, payment history, invoices and refund status.
 - Taxi requests, trip status, ratings and support.
-- English/Arabic language switch and RTL layouts.
+- English/Malayalam language support, with accessibility and responsive-layout checks.
 
 ### Rental agent portal
 - Admin-created accounts and generated Agent IDs.
@@ -59,11 +59,11 @@ A multi-branch car-rental and taxi operation with five coordinated portals: cust
 - Operational dashboard, exportable reports and immutable audit events.
 
 ### Financial and compliance controls
-- AED as initial display/business currency unless owner confirms otherwise; support currency per booking where required.
+- INR (₹) as the default display and business currency for the Kerala launch. Preserve explicitly stored historical booking currencies; do not bulk-convert existing financial records.
 - Store monetary values in integer minor units or a decimal-safe representation; avoid binary floating-point for financial calculations.
 - Separate booking, payment, refund, deposit and commission ledgers.
 - Never mark an online payment successful from a browser callback alone; verify signed provider webhooks.
-- Track VAT fields and export tax-ready reports only after accountant-approved UAE tax rules are supplied.
+- Add India tax fields and exports only after a Kerala/India chartered accountant confirms applicable GST, TDS and invoicing treatment.
 - Configurable cancellation, refund, deposit and late-return policies.
 - Least-privilege access to identity documents; private object storage, expiring access links, retention and deletion policy.
 - Privacy notice, consent records, data export/deletion process and security incident procedure.
@@ -100,7 +100,7 @@ A multi-branch car-rental and taxi operation with five coordinated portals: cust
 - [ ] Deposits, partial refunds, full refunds and reconciliation.
 - [ ] Decimal-safe money representation and migration plan for existing records.
 - [ ] Commission adjustments, reversals and payout batch reconciliation.
-- [ ] Finance reports and VAT-ready exports subject to accountant review.
+- [ ] Finance reports and India tax-ready exports subject to chartered-accountant review.
 
 ### Phase 3 — taxi and workforce
 - [ ] Driver shifts, availability and dispatch board.
@@ -111,7 +111,7 @@ A multi-branch car-rental and taxi operation with five coordinated portals: cust
 ### Phase 4 — customer experience and growth
 - [ ] Search/filter and full responsive/browser QA.
 - [ ] Email/WhatsApp notifications and template management.
-- [ ] English/Arabic translations and RTL QA.
+- [ ] Malayalam/English language support and accessibility QA.
 - [ ] Corporate accounts, airport/chauffeur options, loyalty and referral features.
 - [ ] PWA and later AI/native app work.
 

@@ -7,7 +7,7 @@ const lenderPayoutSchema = new mongoose.Schema({
   platformFeePercent: { type: Number, required: true, min: 0, max: 100 },
   platformFeeAmount: { type: Number, required: true, min: 0 },
   payoutAmount: { type: Number, required: true, min: 0 },
-  currency: { type: String, default: 'AED', uppercase: true },
+  currency: { type: String, default: 'INR', uppercase: true },
   status: { type: String, enum: ['pending','approved','paid','held','reversed'], default: 'pending' },
   paidAt: Date,
   actorAdmin: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },

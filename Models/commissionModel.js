@@ -4,7 +4,7 @@ const commissionSchema = new mongoose.Schema({
   agent: { type: mongoose.Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
   agentIdSnapshot: { type: String, required: true },
   basisAmount: { type: Number, required: true, min: 0 },
-  currency: { type: String, default: 'AED' },
+  currency: { type: String, default: 'INR' },
   ruleType: { type: String, enum: ['percentage','fixed'], required: true },
   ruleValue: { type: Number, required: true, min: 0 },
   amount: { type: Number, required: true, min: 0 },

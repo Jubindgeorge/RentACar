@@ -24,15 +24,15 @@
 
 ## Owner/provider inputs still required before a real commercial launch
 
-1. **Payments:** choose a UAE-supported provider and supply sandbox credentials, webhook signing secret, merchant account details, refund rules and settlement requirements. Never use production credentials in CI.
+1. **Payments:** choose an India-supported provider with the required UPI, card and net-banking methods and supply sandbox credentials, webhook signing secret, merchant account details, refund rules and settlement requirements. Never use production credentials in CI.
 2. **Email and WhatsApp:** choose delivery providers, verify sending domains/numbers, supply templates and approve message wording.
-3. **Business rules:** approve AED pricing, VAT treatment with the accountant, deposits, mileage, fuel, late fees, cancellation/refund policy, agent commission rules and driver compensation.
+3. **Business rules:** approve INR pricing and applicable GST/other tax treatment with a Kerala/India chartered accountant, deposits, mileage, fuel, late fees, cancellation/refund policy, agent commission rules and driver compensation.
 4. **Legal/privacy:** approve rental agreement, customer/driver terms, privacy notice, location-consent wording, identity-document retention/deletion policy and incident escalation procedure.
-5. **Customer documents/storage:** choose private object storage, encryption, access controls, expiring links, malware scanning and retention policy before collecting Emirates ID, passport or driving-licence files. The current lender document workflow is not a complete customer KYC/document lifecycle.
+5. **Customer documents/storage:** choose private object storage, encryption, access controls, expiring links, malware scanning and retention policy before collecting Indian government-issued identity and driving-licence documents. The current lender document workflow is not a complete customer KYC/document lifecycle.
 6. **Operations:** confirm branches, fleet records, registration/insurance dates, maintenance blocks, operating hours, pickup/return checklists and staff roles.
 7. **Production operations:** verify MongoDB Atlas replica-set health and network access, stable session secrets, automated backups, monitoring, log retention and alerting. Perform and document a backup restore drill.
 8. **Financial correctness:** define and approve a decimal-safe money representation and migration approach for existing monetary records before expanding financial features. Reconcile payment, refund, deposit, commission and payout ledgers.
-9. **Quality assurance:** complete desktop/mobile cross-browser testing, accessibility checks, Arabic/RTL QA if required, load testing and an independent security review.
+9. **Quality assurance:** complete desktop/mobile cross-browser testing, accessibility checks, Malayalam/English and accessibility QA, load testing and an independent security review.
 10. **Acceptance:** obtain owner/accountant/legal approval for brand, pricing, terms, privacy and operating procedures.
 
 ## Known functional limitations
@@ -41,7 +41,7 @@
 - Email and WhatsApp notifications are not connected to production providers.
 - Customer KYC document upload/verification, digital rental agreements/signatures, pickup/return inspections, vehicle maintenance/insurance workflows and multi-branch inventory are not complete.
 - Taxi requests and dispatch exist, but driver shift scheduling, live GPS tracking and external dispatch integrations are not complete.
-- Full Arabic translations/RTL QA, accessibility testing and an independent penetration/security review remain outstanding.
+- Full Malayalam/English language QA, accessibility testing and an independent penetration/security review remain outstanding.
 - The current test suite is not a substitute for end-to-end testing with real provider sandboxes and real role accounts.
 
 ## Deployment and rollback controls
