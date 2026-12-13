@@ -120,13 +120,13 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
       };
     }
 
-    for (const page of ['/', '/fleet', '/taxi', '/users/login', '/admin/login', '/agent/login', '/driver/login']) {
+    for (const page of ['/', '/fleet', '/taxi', '/users/login', '/admin/login', '/agent/login', '/driver/login', '/lender/login']) {
       const rendered = await request(page);
       assert.equal(rendered.status, 200, page + ': ' + rendered.raw.slice(0, 300));
       assert.match(rendered.raw, /<!doctype html|<!DOCTYPE html/i, page + ' should render a complete HTML document');
     }
 
-    for (const page of ['/admin/dashboard', '/agent/dashboard', '/driver/dashboard']) {
+    for (const page of ['/admin/dashboard', '/agent/dashboard', '/driver/dashboard', '/lender/dashboard']) {
       const protectedPage = await request(page);
       assert.equal(protectedPage.status, 302, page + ' must redirect without an authenticated staff session');
     }
@@ -455,8 +455,11 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     assert.equal(reusedClaim.status, 404, reusedClaim.raw);
     const customerBookings = await request('/api/my/bookings', { cookie: customerRegistration.cookie });
     assert.equal(customerBookings.status, 200, customerBookings.raw);
-    assert.equal(customerBookings.data.bookings.length, 1);
-    assert.equal(String(customerBookings.data.bookings[0]._id), String(agentBooking.data.booking._id));
+    assert.equal(customerBookings.data.bookings.length, 3);
+    const customerBookingIds = customerBookings.data.bookings.map(item => String(item._id));
+    assert.ok(customerBookingIds.includes(String(agentBooking.data.booking._id)));
+    assert.ok(customerBookingIds.includes(String(lenderBooking.data.booking._id)));
+    assert.ok(customerBookingIds.includes(String(overrideBooking.data.booking._id)));
 
     const bookingId = agentBooking.data.booking._id;
     for (const status of ['confirmed', 'active', 'completed']) {
