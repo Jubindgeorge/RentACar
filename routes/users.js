@@ -5,6 +5,15 @@ const LoginActivity = require('../Models/loginActivityModel');
 const loginRateLimit = require('../middleware/loginRateLimit');
 const router = express.Router();
 
+function authResponse(req, res, status, message, redirect) {
+  const acceptHeader = String(req.get('accept') || '').toLowerCase();
+  const wantsJson = acceptHeader.split(',').some(value => value.split(';')[0].trim() === 'application/json');
+  if (wantsJson) {
+    return res.status(status).json(status >= 400 ? { error: message } : { message, redirect });
+  }
+  return status >= 400 ? res.status(status).send(message) : res.redirect(redirect);
+}
+
 async function recordActivity(req, event, email, userId) {
   try {
     await LoginActivity.create({
@@ -49,14 +58,14 @@ router.post('/register', loginRateLimit, async (req, res, next) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
     if (!fullname || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8) {
-      return res.status(400).send('Enter a valid name and email, and a password with at least 8 characters.');
+      return authResponse(req, res, 400, 'Enter a valid name and email, and a password with at least 8 characters.');
     }
     const user = await User.create({ fullname, email, password });
     await establishUserSession(req, user, email);
     await recordActivity(req, 'register_success', email, user._id);
-    return res.redirect('/fleet');
+    return authResponse(req, res, 200, 'Account created.', '/fleet');
   } catch (error) {
-    if (error.code === 11000) return res.status(409).send('An account with this email already exists. Please sign in.');
+    if (error.code === 11000) return authResponse(req, res, 409, 'An account with this email already exists. Please sign in.');
     next(error);
   }
 });
@@ -65,9 +74,9 @@ router.post('/loginin', loginRateLimit, async (req, res, next) => {
   try {
     const email = String(req.body.Email || req.body.email || '').trim().toLowerCase();
     const password = String(req.body.Password || req.body.password || '');
-    if (!email || !password) return res.status(400).send('Enter your email and password.');
+    if (!email || !password) return authResponse(req, res, 400, 'Enter your email and password.');
     const user = await User.findOne({ email }).select('+password');
-    if (!user) { await recordActivity(req, 'login_failed', email, null); return res.status(401).send('Email or password is incorrect.'); }
+    if (!user) { await recordActivity(req, 'login_failed', email, null); return authResponse(req, res, 401, 'Email or password is incorrect.'); }
     let valid = false;
     if (user.password.startsWith('$2')) {
       valid = await bcrypt.compare(password, user.password);
@@ -80,10 +89,10 @@ router.post('/loginin', loginRateLimit, async (req, res, next) => {
         await user.save();
       }
     }
-    if (!valid) { await recordActivity(req, 'login_failed', email, user._id); return res.status(401).send('Email or password is incorrect.'); }
+    if (!valid) { await recordActivity(req, 'login_failed', email, user._id); return authResponse(req, res, 401, 'Email or password is incorrect.'); }
     await establishUserSession(req, user, email);
     await recordActivity(req, 'login_success', email, user._id);
-    return res.redirect('/fleet');
+    return authResponse(req, res, 200, 'Signed in.', '/fleet');
   } catch (error) {
     next(error);
   }

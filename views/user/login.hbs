@@ -1,8 +1,34 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in | DriveGo Rentals</title><link rel="stylesheet" href="/stylesheets/modern.css?v=drivego-20261212"></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in | DriveGo Rentals</title><link rel="stylesheet" href="/stylesheets/modern.css?v=drivego-20261212"><style>.rc-status{min-height:20px;color:#a33;font-size:13px;margin:10px 0}.rc-auth-form button:disabled{opacity:.65;cursor:wait}</style></head><body>
 <header class="rc-wrap rc-nav"><a class="rc-brand" href="/">DriveGo<span> Rentals</span></a><nav class="rc-links"><a href="/fleet">Explore cars</a><a href="/">Home</a></nav></header>
 <main class="rc-wrap rc-login-layout"><section class="rc-login-copy"><span class="rc-kicker">Welcome to a smoother drive</span><h1>Your next journey starts here.</h1><p>Sign in to manage your DriveGo rentals and bookings. New here? Create an account in just a moment.</p><div class="rc-feature" style="margin-top:28px;max-width:430px"><span class="num">YOUR ACCOUNT, YOUR CONTROL</span><h3 style="margin-top:14px">Private by default.</h3><p>Location sharing stays off unless you choose to turn it on for a booking.</p></div></section>
 <section class="rc-panel"><div class="rc-tabs" role="tablist"><button type="button" id="loginTab" class="active" role="tab" aria-selected="true">Sign in</button><button type="button" id="signupTab" role="tab" aria-selected="false">Create account</button></div>
-<form class="rc-auth-form active" id="loginForm" action="/users/loginin" method="post"><div class="rc-field"><label for="loginEmail">EMAIL ADDRESS</label><input id="loginEmail" type="email" name="Email" placeholder="you@example.com" autocomplete="email" required></div><div class="rc-field"><label for="loginPassword">PASSWORD</label><input id="loginPassword" type="password" name="Password" placeholder="Enter your password" autocomplete="current-password" required></div><p class="rc-small">Use the email and password associated with your account.</p><button class="rc-btn rc-btn-lime" type="submit">Sign in ↗</button></form>
-<form class="rc-auth-form" id="signupForm" action="/users/register" method="post"><div class="rc-field"><label for="fullName">FULL NAME</label><input id="fullName" type="text" name="fullname" placeholder="Your full name" autocomplete="name" maxlength="120" required></div><div class="rc-field"><label for="signupEmail">EMAIL ADDRESS</label><input id="signupEmail" type="email" name="email" placeholder="you@example.com" autocomplete="email" maxlength="254" required></div><div class="rc-field"><label for="signupPassword">PASSWORD</label><input id="signupPassword" type="password" name="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required></div><p class="rc-small">By creating an account, you agree to use the service responsibly. Do not share your password.</p><button class="rc-btn rc-btn-lime" type="submit">Create account ↗</button></form><p class="rc-small" style="margin-top:18px">Need help? Return to <a href="/">DriveGo home</a>.</p></section></main>
+<form class="rc-auth-form active" id="loginForm" action="/users/loginin" method="post"><div class="rc-field"><label for="loginEmail">EMAIL ADDRESS</label><input id="loginEmail" type="email" name="Email" placeholder="you@example.com" autocomplete="email" required></div><div class="rc-field"><label for="loginPassword">PASSWORD</label><input id="loginPassword" type="password" name="Password" placeholder="Enter your password" autocomplete="current-password" required></div><p class="rc-small">Use the email and password associated with your account.</p><button class="rc-btn rc-btn-lime" type="submit">Sign in ↗</button><p id="loginMessage" class="rc-status" role="status" aria-live="polite"></p></form>
+<form class="rc-auth-form" id="signupForm" action="/users/register" method="post"><div class="rc-field"><label for="fullName">FULL NAME</label><input id="fullName" type="text" name="fullname" placeholder="Your full name" autocomplete="name" maxlength="120" required></div><div class="rc-field"><label for="signupEmail">EMAIL ADDRESS</label><input id="signupEmail" type="email" name="email" placeholder="you@example.com" autocomplete="email" maxlength="254" required></div><div class="rc-field"><label for="signupPassword">PASSWORD</label><input id="signupPassword" type="password" name="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required></div><p class="rc-small">By creating an account, you agree to use the service responsibly. Do not share your password.</p><button class="rc-btn rc-btn-lime" type="submit">Create account ↗</button><p id="signupMessage" class="rc-status" role="status" aria-live="polite"></p></form><p class="rc-small" style="margin-top:18px">Need help? Return to <a href="/">DriveGo home</a>.</p></section></main>
 <footer class="rc-footer"><div class="rc-wrap rc-footer-inner"><div><a class="rc-brand" href="/" style="color:white">DriveGo<span> Rentals</span></a><p>Drive with confidence.</p></div><p>Secure sign in · Privacy-first rentals</p></div></footer>
-<script>const lt=document.getElementById('loginTab'),st=document.getElementById('signupTab'),lf=document.getElementById('loginForm'),sf=document.getElementById('signupForm');function showAuth(signup){lt.classList.toggle('active',!signup);st.classList.toggle('active',signup);lt.setAttribute('aria-selected',String(!signup));st.setAttribute('aria-selected',String(signup));lf.classList.toggle('active',!signup);sf.classList.toggle('active',signup)}lt.addEventListener('click',()=>showAuth(false));st.addEventListener('click',()=>showAuth(true));if(location.hash==='#signup')showAuth(true);</script></body></html>
+<script>
+const lt=document.getElementById('loginTab'),st=document.getElementById('signupTab'),lf=document.getElementById('loginForm'),sf=document.getElementById('signupForm');
+function showAuth(signup){
+  lt.classList.toggle('active',!signup);st.classList.toggle('active',signup);
+  lt.setAttribute('aria-selected',String(!signup));st.setAttribute('aria-selected',String(signup));
+  lf.classList.toggle('active',!signup);sf.classList.toggle('active',signup);
+  document.getElementById('loginMessage').textContent='';
+  document.getElementById('signupMessage').textContent='';
+}
+lt.addEventListener('click',()=>showAuth(false));st.addEventListener('click',()=>showAuth(true));
+if(location.hash==='#signup')showAuth(true);
+function bindAuth(form,messageId){
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button[type="submit"]'),message=document.getElementById(messageId);
+    button.disabled=true;message.textContent='Please wait…';
+    try{
+      const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:new URLSearchParams(new FormData(form))});
+      const data=await response.json().catch(()=>({error:'The server returned an unreadable response.'}));
+      if(!response.ok)throw Error(data.error||'Could not complete sign in.');
+      location.assign(data.redirect||'/fleet');
+    }catch(error){message.textContent=error.message;}
+    finally{button.disabled=false;}
+  });
+}
+bindAuth(lf,'loginMessage');bindAuth(sf,'signupMessage');
+</script></body></html>
