@@ -253,6 +253,7 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     const outsiderEmail = 'outsider-' + suffix + '@example.test';
     const outsiderRegistration = await request('/users/register', {
       method: 'POST',
+      headers: { accept: 'application/json' },
       form: {
         fullname: 'CI Outsider',
         email: outsiderEmail,
@@ -272,6 +273,7 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
 
     const customerRegistration = await request('/users/register', {
       method: 'POST',
+      headers: { accept: 'application/json' },
       form: {
         fullname: 'CI Customer',
         email: customerEmail,
