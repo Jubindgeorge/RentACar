@@ -24,6 +24,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check middleware/serviceHealth.js
+          node --check tests/serviceHealth.test.js
           node --check bin/www
           node --check config/config.js
           node --check routes/index.js
