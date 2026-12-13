@@ -1,6 +1,6 @@
 # DriveGo Rentals
 
-DriveGo Rentals is an Express + MongoDB rental and taxi platform with customer, rental-agent, driver and administrator portals. The current branch contains the core booking, payment-ledger, commission and taxi workflows; see the release-readiness document for features that still need real provider credentials or owner decisions.
+DriveGo Rentals is an Express + MongoDB rental and taxi platform with customer, rental-agent, driver, car-lender and administrator portals. The main branch is deployed to Vercel production. The platform includes core booking, payment-ledger, commission, lender marketplace and taxi workflows; see the release-readiness document for features that still need real provider credentials, QA or owner decisions.
 
 ## Requirements
 
@@ -27,6 +27,7 @@ Open `http://localhost:3000`. Visit `/admin/setup` once to create the first admi
 
 - Customer: `/login`, `/fleet`, `/taxi`, `/account`.
 - Rental agent: `/agent/login`, `/agent/dashboard`.
+- Car lender: `/lender/login`, `/lender/dashboard` (registration, verification, vehicle submissions and payout history).
 - Driver: `/driver/login`, `/driver/dashboard`.
 - Administrator: `/admin/login`, `/admin/dashboard`.
 
@@ -36,6 +37,7 @@ Open `http://localhost:3000`. Visit `/admin/setup` once to create the first admi
 - Customer: registration/sign-in under `/users`; booking, claim, payment history and taxi history under `/api/my`.
 - Agent: `/api/agents/login`, `/api/agents/me`, `/api/agents/bookings`; administration under `/api/agents/admin`.
 - Driver: `/api/drivers/login`, `/api/drivers/me`, assigned-trip status updates under `/api/drivers/rides`.
+- Car lender: `/api/lenders/register`, `/api/lenders/login`, owner-scoped vehicles/documents/bookings and payout history; administrator review under `/api/lenders/admin`.
 - Administrator: session-based endpoints under `/api/admin`; first-admin bootstrap at `POST /api/admin/auth/bootstrap`.
 
 Administrator and staff APIs use server-side role sessions, not a shared browser API key. Agent-created bookings receive a one-time claim code; the customer must sign in with the matching email to claim the booking.
