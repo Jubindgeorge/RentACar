@@ -14,7 +14,7 @@ router.post('/login', loginRateLimit, asyncRoute(async (req,res) => {
   const driver=await Driver.findOne({email,active:true}).select('+password');
   if(!driver||!(await driver.verifyPassword(password))) return res.status(401).json({error:'Invalid credentials or inactive driver account.'});
   await new Promise((resolve,reject)=>req.session.regenerate(error=>error?reject(error):resolve()));
-  req.session.role='driver'; req.session.driverId=driver._id.toString();
+  req.session.role='driver'; req.session.driverId=driver._id.toString(); req.session.driverName=driver.fullName; req.session.driverEmail=driver.email;
   await new Promise((resolve,reject)=>req.session.save(error=>error?reject(error):resolve()));
   res.json({message:'Signed in.',driver:{driverId:driver.driverId,fullName:driver.fullName,email:driver.email}});
 }));
