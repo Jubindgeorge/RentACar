@@ -18,7 +18,7 @@ const carSchema = new mongoose.Schema({
   reviewedAt: { type: Date, default: null },
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
   description: { type: String, default: '', maxlength: 2000 },
-  pickupLocation: { type: String, default: 'Abu Dhabi' },
+  pickupLocation: { type: String, default: 'Kerala' },
   available: { type: Boolean, default: true },
   bookingVersion: { type: Number, default: 0, min: 0 },
   createdAt: { type: Date, default: Date.now }
