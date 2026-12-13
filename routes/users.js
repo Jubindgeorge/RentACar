@@ -6,7 +6,9 @@ const loginRateLimit = require('../middleware/loginRateLimit');
 const router = express.Router();
 
 function authResponse(req, res, status, message, redirect) {
-  if (req.accepts('json')) {
+  const acceptHeader = String(req.get('accept') || '').toLowerCase();
+  const wantsJson = acceptHeader.split(',').some(value => value.split(';')[0].trim() === 'application/json');
+  if (wantsJson) {
     return res.status(status).json(status >= 400 ? { error: message } : { message, redirect });
   }
   return status >= 400 ? res.status(status).send(message) : res.redirect(redirect);
