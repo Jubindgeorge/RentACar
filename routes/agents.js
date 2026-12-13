@@ -17,7 +17,7 @@ function establishAgentSession(req, agent) {
   return new Promise((resolve,reject)=>req.session.regenerate(err=>{
     if(err) return reject(err);
     req.session.role='agent'; req.session.agentId=agent._id.toString();
-    req.session.agentCode=agent.agentId; req.session.agentName=agent.fullName;
+    req.session.agentCode=agent.agentId; req.session.agentName=agent.fullName; req.session.agentEmail=agent.email;
     req.session.save(saveErr=>saveErr?reject(saveErr):resolve());
   }));
 }
