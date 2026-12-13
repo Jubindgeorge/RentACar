@@ -92,6 +92,9 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  const {carId,customerName,customerEmail,customerPhone,pickupLocation,dropoffLocation,pickupAt,dropoffAt,plan}=req.body;
  const required=[carId,customerName,customerEmail,customerPhone,pickupLocation,dropoffLocation,pickupAt,dropoffAt];
  if(!required.every(v=>typeof v==='string'&&v.trim()))return res.status(400).json({error:'Complete all customer, vehicle and rental details.'});
+ const normalizedEmail=customerEmail.trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)||normalizedEmail.length>254)return res.status(400).json({error:'Enter a valid customer email address so the customer can claim this booking.'});
+ if(customerName.trim().length>120||customerPhone.trim().length>40||pickupLocation.trim().length>200||dropoffLocation.trim().length>200)return res.status(400).json({error:'Customer name, phone or pickup/drop-off details exceed the allowed length.'});
  if(!mongoose.isValidObjectId(carId))return res.status(400).json({error:'Invalid vehicle.'});
  const start=new Date(pickupAt),end=new Date(dropoffAt);
  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start<new Date()||end<=start)return res.status(400).json({error:'Choose a future pickup and a later return.'});
@@ -108,7 +111,7 @@ router.post('/bookings',requireAgent,asyncRoute(async(req,res)=>{
  const customerClaimTokenHash=crypto.createHash('sha256').update(customerClaimToken).digest('hex');
  let booking;
  try {
-  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,lender:car.owner||null,lenderApprovalStatus:car.owner?'pending':'not_required',customerClaimTokenHash,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:customerEmail.trim().toLowerCase(),customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
+  booking=await createBookingWithoutOverlap(car._id,start,end,{agent:agent._id,agentIdSnapshot:agent.agentId,lender:car.owner||null,lenderApprovalStatus:car.owner?'pending':'not_required',customerClaimTokenHash,rentalPlan:validPlan,customerName:customerName.trim(),customerEmail:normalizedEmail,customerPhone:customerPhone.trim(),pickupLocation:pickupLocation.trim(),dropoffLocation:dropoffLocation.trim(),totalPrice});
  } catch(error) {
   if(error.code==='BOOKING_CONFLICT')return res.status(409).json({error:error.message});
   if(error.code==='VEHICLE_UNAVAILABLE')return res.status(404).json({error:error.message});

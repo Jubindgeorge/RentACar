@@ -408,3 +408,13 @@ test('production server startup waits for MongoDB readiness before listening', (
   assert.match(entrySource, /app\.locals\.databaseReady\.then\(\(\) => \{/);
   assert.match(entrySource, /server\.listen\(port\)/);
 });
+
+
+test('agent-created bookings validate and normalize customer claim contact details server-side', () => {
+  const source = require('fs').readFileSync(require.resolve('../routes/agents'), 'utf8');
+  assert.match(source, /const normalizedEmail=customerEmail\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(source, /normalizedEmail\.length>254/);
+  assert.match(source, /customerName\.trim\(\)\.length>120/);
+  assert.match(source, /customerPhone\.trim\(\)\.length>40/);
+  assert.match(source, /customerEmail:normalizedEmail/);
+});
