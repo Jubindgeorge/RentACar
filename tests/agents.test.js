@@ -284,7 +284,9 @@ test('agent booking workspace displays the one-time customer claim code after cr
   assert.match(source, /Customer claim code/);
   assert.match(source, /d\.customerClaimToken/);
   assert.match(source, /shown only once/);
-  assert.match(source, /await load\(\)\.catch\(\(\)=>\{\}\)/);
+  assert.match(source, /Promise\.all\(\[load\(\),loadCars\(\)\]\)/);
+  assert.match(source, /booking-message/);
+  assert.match(source, /Your session has expired/);
 });
 
 
