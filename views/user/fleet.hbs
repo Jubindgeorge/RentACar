@@ -16,9 +16,46 @@ header strong{font-size:25px!important;color:var(--dg-navy)!important}header nav
 .fleet-filter{border:1px solid var(--dg-line);background:#fff;border-radius:12px;padding:0 14px;min-height:48px;color:var(--dg-ink);font-weight:700}.fleet-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.fleet-chip{border:1px solid var(--dg-line);background:#fff;color:#586579;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer}.fleet-chip.active,.fleet-chip:hover{background:var(--dg-navy);border-color:var(--dg-navy);color:#fff}
 .grid{gap:20px!important}.card{border:1px solid var(--dg-line)!important;border-radius:20px!important;box-shadow:0 8px 28px #172b4608!important}.card img{height:205px!important}.content{padding:20px!important}.content h2{font-size:21px!important;letter-spacing:-.5px}.content .muted{font-size:13px}.price{color:var(--dg-navy)!important;font-size:23px!important}.pill{background:#f4ead6!important;border-color:#ead9b7!important;color:#795b2d!important}.btn{background:var(--dg-navy)!important;border-color:var(--dg-navy)!important;border-radius:11px!important;min-height:46px}.btn.secondary{background:#f3f5f8!important;color:var(--dg-ink)!important;border-color:var(--dg-line)!important}.booking{background:#fbfcfe;border-radius:12px;padding:16px!important}.booking label{color:#4e5b6e}.booking input,.booking select{border:1px solid #dce3eb!important;border-radius:10px!important;min-height:46px}.empty{border-color:#d6dee8!important;color:var(--dg-ink)}.notice{color:#9b4c26}
 @media(max-width:650px){header{padding:13px 16px!important;align-items:flex-start!important;flex-direction:column!important;gap:9px!important}header nav{width:100%;gap:8px 16px!important}header nav a{font-size:12px!important}.hero{padding:30px 16px 15px!important}.fleet-tools{padding:0 14px}.fleet-search-panel{grid-template-columns:1fr;padding:12px}.fleet-filter{width:100%}.grid{padding:6px 14px 35px!important}.card img{height:185px!important}.content{padding:17px!important}}
+
+/* /redroot signature treatment — elevated, distinctive, still fast to use */
+:root{--dg-ink:#142238;--dg-navy:#142b49;--dg-gold:#d8b878;--dg-paper:#f3f6fa;--dg-line:#e3e9f0}
+body{background:linear-gradient(180deg,#edf2f8 0,#f7f9fc 430px,var(--dg-paper) 100%)!important}
+header{height:78px!important;background:rgba(255,255,255,.9)!important;border-bottom:1px solid #e5eaf1!important}
+header strong{display:inline-flex;align-items:center;gap:10px;font-size:27px!important;letter-spacing:-1.7px!important}
+header strong:before{content:"D";display:grid;place-items:center;width:35px;height:35px;border-radius:12px;background:linear-gradient(145deg,#d9bd86,#b38b4e);color:#142b49;font-size:20px;font-weight:900;box-shadow:0 5px 14px #b38b4e38}
+.hero{position:relative;max-width:1180px!important;padding:62px 20px 30px!important}
+.hero:before{content:"";position:absolute;z-index:-1;inset:10px 0 0;border-radius:28px;background:radial-gradient(ellipse at 88% 12%,#d9e5f4 0,transparent 42%),linear-gradient(115deg,#fff 0%,#f6f8fb 62%,#eaf0f7 100%);border:1px solid #e7edf4}
+.hero:after{content:"DRIVE  YOUR  WAY";position:absolute;right:38px;bottom:25px;color:#142b490d;font-size:clamp(25px,5vw,55px);font-weight:900;letter-spacing:4px;pointer-events:none}
+.hero h1{max-width:690px!important;font-size:clamp(38px,5vw,60px)!important;line-height:1.02!important;letter-spacing:-3.3px!important}
+.hero h1:after{content:"";display:block;width:74px;height:5px;border-radius:9px;background:linear-gradient(90deg,#b68d50,#e6d2aa);margin-top:20px}
+.hero .muted{max-width:560px!important;font-size:16px!important;color:#68778b!important}
+.fleet-tools{position:relative;margin-top:2px!important}
+.fleet-search-panel{padding:13px!important;border-radius:19px!important;border:1px solid #e3e9f0!important;box-shadow:0 18px 44px #1b345015!important}
+.fleet-search{background:#f8fafc!important;border-radius:13px!important}
+.fleet-filter{border-radius:13px!important;min-width:190px}
+.fleet-chips{align-items:center;margin-top:15px!important}
+.fleet-chip{padding:10px 17px!important;font-size:12px!important;transition:all .2s!important}
+.fleet-chip.active{box-shadow:0 6px 15px #142b4926}
+#fleetCount{margin-left:auto;color:#758196;font-size:12px;font-weight:700;padding:8px 2px}
+.grid{padding-top:8px!important}
+.card{border-radius:22px!important;overflow:hidden;box-shadow:0 10px 32px #1b34500b!important}
+.card:hover{box-shadow:0 22px 48px #1b345019!important}
+.card img{height:220px!important;background:linear-gradient(135deg,#e8edf4,#f8fafc)!important}
+.content{padding:21px!important}
+.content h2{font-size:22px!important}
+.content .muted{color:#7b8798!important}
+.price{font-size:25px!important;letter-spacing:-.7px}
+.price small{color:#778397!important}
+.pill{font-size:10px!important;letter-spacing:.8px!important;padding:7px 11px!important}
+.card .btn{width:100%;justify-content:center;border-radius:12px!important;background:linear-gradient(120deg,#172f50,#203e62)!important;box-shadow:0 7px 16px #172f5025}
+.card .btn:hover{background:linear-gradient(120deg,#24486f,#172f50)!important}
+.booking{border:1px solid #e5ebf2!important;margin-top:16px!important;padding:17px!important}
+.booking label{font-size:12px!important}
+.booking input,.booking select{background:#fff!important}
+@media(max-width:650px){.hero{padding:36px 16px 23px!important}.hero:before{inset:6px 8px 0;border-radius:20px}.hero:after{right:20px;bottom:12px;font-size:20px}.hero h1{font-size:39px!important;letter-spacing:-2.4px!important}.fleet-chips{gap:7px!important}.fleet-chip{padding:9px 13px!important}#fleetCount{width:100%;margin-left:0;padding-left:3px}.card img{height:205px!important}.fleet-filter{min-width:0}}
 </style></head><body>
 <header><strong>DriveGo</strong><nav><a href="/">Home</a><a href="/account">My account</a><a href="/taxi">Book a taxi</a><a href="/fleet">Browse cars</a><a href="/users/login">Sign in</a></nav></header>
-<section class="hero"><h1>Find a car for your next journey.</h1><p class="muted">Compare available cars, check clear daily rates and send your booking request in a few simple steps.</p></section>
+<section class="hero"><h1>Every journey deserves a better drive.</h1><p class="muted">Discover your next ride with transparent daily rates, easy booking and a fleet built around your plans.</p></section>
 <section class="fleet-tools" aria-label="Find a rental car"><div class="fleet-search-panel"><label class="fleet-search"><span aria-hidden="true">⌕</span><input id="fleetSearch" type="search" placeholder="Search by car name, brand or model" aria-label="Search cars"></label><select id="fleetSort" class="fleet-filter" aria-label="Sort cars"><option value="recommended">Recommended</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></div><div class="fleet-chips" aria-label="Filter by category"><button class="fleet-chip active" type="button" data-category="all">All cars</button><button class="fleet-chip" type="button" data-category="economy">Economy</button><button class="fleet-chip" type="button" data-category="suv">SUV</button><button class="fleet-chip" type="button" data-category="luxury">Luxury</button></div></section>
 <div id="notice" class="notice" role="status"></div><main id="cars" class="grid"><div class="empty">Loading available cars…</div></main><footer>DriveGo · Drive with confidence</footer>
 <script>
@@ -34,7 +71,7 @@ header strong{font-size:25px!important;color:var(--dg-navy)!important}header nav
    const q=(searchBox.value||'').trim().toLowerCase();
    const cards=[...target.querySelectorAll('.card')];
    cards.forEach(card=>{const category=(card.querySelector('.pill')?.textContent||'').toLowerCase();const matchesCategory=selectedCategory==='all'||category.includes(selectedCategory);const matchesText=card.textContent.toLowerCase().includes(q);card.hidden=!(matchesCategory&&matchesText);});
-   const visible=cards.filter(card=>!card.hidden);
+   const visible=cards.filter(card=>!card.hidden);document.getElementById('fleetCount').textContent=visible.length+' car'+(visible.length===1?'':'s')+' found';
    if(sortBox.value!=='recommended')visible.sort((a,b)=>{const pa=Number(a.dataset.price||0),pb=Number(b.dataset.price||0);return sortBox.value==='price-low'?pa-pb:pb-pa;}).forEach(card=>target.appendChild(card));
   };
   searchBox.addEventListener('input',applyFleetFilters);sortBox.addEventListener('change',applyFleetFilters);
