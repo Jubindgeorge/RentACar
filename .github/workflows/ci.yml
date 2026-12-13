@@ -38,6 +38,10 @@ jobs:
           node --check Models/bookingModel.js
           node --check Models/loginActivityModel.js
           node --check Models/agentModel.js
+          node --check Models/lenderModel.js
+          node --check Models/lenderPayoutModel.js
+          node --check middleware/requireLender.js
+          node --check routes/lenders.js
           node --check Models/commissionModel.js
           node --check Models/paymentModel.js
           node --check Models/adminModel.js
