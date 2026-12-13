@@ -21,6 +21,7 @@ router.get('/cart', (req, res) => res.redirect('/users/cart'));
 router.get('/cars', (req, res) => res.redirect('/fleet'));
 router.get('/carslist', (req, res) => res.redirect('/fleet'));
 router.get('/About', (req, res) => res.redirect('/users/About'));
+router.get('/admin/reset', (req, res) => res.render('admin/reset'));
 router.get('/admin/setup', async (req, res, next) => { try { const Admin = require('../Models/adminModel'); if (await Admin.exists({})) return res.redirect('/admin/login'); return res.render('admin/setup'); } catch (error) { next(error); } });
 router.get('/admin/login', (req, res) => res.render('admin/login'));
 router.get('/admin/roles', (req, res) => res.render('admin/roles'));

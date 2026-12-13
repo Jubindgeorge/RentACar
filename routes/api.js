@@ -86,6 +86,20 @@ router.post('/admin/auth/bootstrap', loginRateLimit, asyncRoute(async (req, res)
   res.status(201).json({ message: 'Administrator account created.', admin: { fullName, email } });
 }));
 
+router.post('/admin/auth/reset-password', loginRateLimit, asyncRoute(async (req, res) => {
+  const suppliedToken = Buffer.from(String(req.body.resetToken || ''));
+  const expectedToken = Buffer.from(String(process.env.ADMIN_PASSWORD_RESET_TOKEN || ''));
+  if (!expectedToken.length || suppliedToken.length !== expectedToken.length || !crypto.timingSafeEqual(suppliedToken, expectedToken)) return res.status(403).json({ error: 'Invalid password reset authorization.' });
+  const email = String(req.body.email || req.body.username || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!email || email.length > 254 || /\s/.test(email) || password.length < 12 || password.length > 128) return res.status(400).json({ error: 'Enter the Admin username and a new password of 12–128 characters.' });
+  const Admin = require('../Models/adminModel');
+  const admin = await Admin.findOne({ email, active: true });
+  if (!admin) return res.status(404).json({ error: 'Active administrator account not found.' });
+  admin.password = password;
+  await admin.save();
+  res.json({ message: 'Administrator password updated. Sign in with the new password.' });
+}));
 router.post('/admin/auth/login', loginRateLimit, asyncRoute(async (req, res) => {
   const email = String(req.body.email || req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '');
