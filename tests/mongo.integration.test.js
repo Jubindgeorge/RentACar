@@ -253,13 +253,15 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
     const outsiderEmail = 'outsider-' + suffix + '@example.test';
     const outsiderRegistration = await request('/users/register', {
       method: 'POST',
+      headers: { accept: 'application/json' },
       form: {
         fullname: 'CI Outsider',
         email: outsiderEmail,
         password: 'DriveGo-Outsider-2026!'
       }
     });
-    assert.equal(outsiderRegistration.status, 302, outsiderRegistration.raw);
+    assert.equal(outsiderRegistration.status, 200, outsiderRegistration.raw);
+    assert.equal(outsiderRegistration.data.redirect, '/fleet');
     const unauthorizedClaim = await request('/api/my/bookings/claim', {
       method: 'POST', cookie: outsiderRegistration.cookie,
       json: { claimToken: agentBooking.data.customerClaimToken }
@@ -271,13 +273,15 @@ test('HTTP customer, agent, admin and driver workflows complete against a real r
 
     const customerRegistration = await request('/users/register', {
       method: 'POST',
+      headers: { accept: 'application/json' },
       form: {
         fullname: 'CI Customer',
         email: customerEmail,
         password: 'DriveGo-Customer-2026!'
       }
     });
-    assert.equal(customerRegistration.status, 302, customerRegistration.raw);
+    assert.equal(customerRegistration.status, 200, customerRegistration.raw);
+    assert.equal(customerRegistration.data.redirect, '/fleet');
     assert.ok(customerRegistration.cookie, 'customer registration must establish a session');
 
     const lenderEmail = 'lender-' + suffix + '@example.test';
