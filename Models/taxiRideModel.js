@@ -10,7 +10,7 @@ const taxiRideSchema = new mongoose.Schema({
   passengers: { type: Number, default: 1, min: 1, max: 8 },
   vehicleType: { type: String, enum: ['standard','comfort','van'], default: 'standard' },
   quotedFare: { type: Number, min: 0, default: null },
-  currency: { type: String, default: 'AED', uppercase: true },
+  currency: { type: String, default: 'INR', uppercase: true },
   status: { type: String, enum: ['requested','confirmed','driver_assigned','on_trip','completed','cancelled'], default: 'requested' },
   driver: { type: mongoose.Schema.Types.ObjectId, ref: 'Driver', default: null, index: true },
   driverName: { type: String, default: '', maxlength: 120 },
