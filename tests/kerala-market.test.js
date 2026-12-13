@@ -24,6 +24,6 @@ test('public and staff pages use Kerala/INR defaults rather than UAE defaults', 
   assert.match(home, /Kerala/);
   assert.doesNotMatch(home, /UAE|United Arab Emirates/);
   assert.match(fleet, /car\\.currency\\|\\|'INR'/);
-  assert.match(fleet, /car\\.pickupLocation\\|\\|'Kerala'/);
+  assert.match(fleet, /car\\.pickupLocation\\|\\|'Kerala'/);\n  assert.doesNotMatch(fleet, /Abu Dhabi/);
   for (const page of [admin, agent, lender]) assert.doesNotMatch(page, /AED/);
 });
